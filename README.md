@@ -11,9 +11,9 @@ maintained upstream by XLibre, to your home directory and runs it for the sessio
 Choose applications from your window manager’s menu. Logging out of the
 window manager or closing the connection ends that desktop.
 
-![The sixel-desktop connection form opens a Window Maker desktop. An xterm shows the XLibre server vendor, xeyes follows the pointer, and the Window Maker About box opens.](docs/media/gui-walkthrough.gif)
+![The Dyne.org logo animates on the sixel-desktop connection form before it opens a Window Maker desktop. An xterm shows the XLibre server vendor, xeyes follows the pointer, and the Window Maker About box opens.](docs/media/gui-walkthrough.gif)
 
-[Download the 48-second walkthrough (1280 × 800 MP4)](docs/media/gui-walkthrough.mp4?raw=true).
+[Download the 54-second walkthrough (1280 × 800 MP4)](docs/media/gui-walkthrough.mp4?raw=true).
 The recording uses a loopback SSH connection on Debian.
 
 ## Get the app
