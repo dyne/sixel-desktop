@@ -229,7 +229,7 @@ static bool render(prompt *p)
         !text(p, p->label, "Use a private key and a verified host entry.", muted, p->x, p->y + 35, 0)) return false;
     SDL_FRect logo = p->controls[LOGO];
     if (!st_logo_draw(p->logo, &logo, &p->frame_deadline)) return false;
-    if (p->focus == LOGO || SDL_PointInRectFloat(&mouse, &logo)) {
+    if (p->focus == LOGO) {
         SDL_FRect ring = {logo.x - 2, logo.y - 2, logo.w + 4, logo.h + 4};
         if (!color(p->renderer, accent) || !SDL_RenderRect(p->renderer, &ring)) return false;
     }

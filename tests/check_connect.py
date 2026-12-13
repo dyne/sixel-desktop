@@ -100,8 +100,13 @@ def check_logo(connection, app, window, opened):
         return window.get_image(left, top, 88, 88, X.ZPixmap, 0xffffffff).data
 
     first = pixels()
-    wait(lambda: pixels() != first, app, 'idle logo animation')
+    # On a 1x display the white curves should have intermediate edge coverage.
+    assert len(set(first[i:i + 4] for i in range(0, len(first), 4))) > 2
+    border_pixel = window.get_image(left - 2, top + 44, 1, 1, X.ZPixmap, 0xffffffff).data
     xtest.fake_input(connection, X.MotionNotify, x=geometry.x + left + 44, y=geometry.y + top + 44)
+    connection.sync()
+    wait(lambda: pixels() != first, app, 'idle logo animation')
+    assert window.get_image(left - 2, top + 44, 1, 1, X.ZPixmap, 0xffffffff).data == border_pixel
     xtest.fake_input(connection, X.ButtonPress, 1)
     xtest.fake_input(connection, X.ButtonRelease, 1)
     connection.sync()
