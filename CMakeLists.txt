@@ -2,6 +2,9 @@
 # Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 # SPDX-License-Identifier: GPL-3.0-or-later
 cmake_minimum_required(VERSION 3.20)
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
 set(SIXEL_BUILD_VERSION "0.1.0" CACHE STRING "Release version without its v prefix")
 project(sixel-desktop VERSION "${SIXEL_BUILD_VERSION}" LANGUAGES C)
 option(SIXEL_STATIC_LINUX "Link the Linux client against static SDK libraries" OFF)
@@ -86,6 +89,9 @@ if(SIXEL_DESKTOP OR SIXEL_SSH_TESTS)
     target_link_libraries(sixel-ssh PUBLIC "${LIBSSH2_LIBRARY}")
   endif()
   target_compile_options(sixel-ssh PRIVATE ${sixel_warnings})
+  if(SIXEL_DESKTOP OR SIXEL_XSIXEL_BINARY OR SIXEL_XSIXEL_BINARIES)
+    include(cmake/Incbin.cmake)
+  endif()
   if(SIXEL_XSIXEL_BINARY OR SIXEL_XSIXEL_BINARIES)
     include(cmake/Xsixel.cmake)
   endif()
@@ -118,7 +124,16 @@ if(SIXEL_DESKTOP)
     target_link_libraries(sixel-sdl PRIVATE m)
   endif()
   target_compile_options(sixel-sdl PRIVATE ${sixel_warnings})
-  add_executable(sixel-desktop src/main.c src/sdl/connect.c)
+  FetchContent_Declare(gif_load
+    URL https://codeload.github.com/hidefromkgb/gif_load/tar.gz/8b9854f23f44387a9537b8e6d5d9ee5d5e4e6692
+    URL_HASH SHA256=9a58d3e506621979dec8fb7d85b5f949d262ef24f3b0f4deef2c2cd52a89a818)
+  FetchContent_MakeAvailable(gif_load)
+  set(logo_source "${CMAKE_CURRENT_SOURCE_DIR}/src/sdl/logo.c")
+  add_executable(sixel-desktop src/main.c src/sdl/connect.c "${logo_source}")
+  sixel_embed(sixel-desktop "${logo_source}" "${logo_source}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${CMAKE_CURRENT_SOURCE_DIR}/assets/dyne_org_logo_88.gif")
+  target_include_directories(sixel-desktop SYSTEM PRIVATE "${gif_load_SOURCE_DIR}")
+  install(FILES "${incbin_SOURCE_DIR}/UNLICENSE" DESTINATION "${sixel_resources_dir}/licenses" RENAME incbin.txt)
   target_link_libraries(sixel-desktop PRIVATE sixel-sdl sixel-ssh)
   target_compile_definitions(sixel-desktop PRIVATE
     SIXEL_FONT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/DejaVuSansMono.ttf"
