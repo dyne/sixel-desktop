@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #include "connect.h"
+#include "logo.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
@@ -11,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { HOST, USER, PORT, IDENTITY, KNOWN_HOSTS, COMMAND, XSIXEL, CONNECT };
+enum { HOST, USER, PORT, IDENTITY, KNOWN_HOSTS, COMMAND, XSIXEL, CONNECT, LOGO };
 enum { FORM_WIDTH = 680, FORM_HEIGHT = 530, MIN_WIDTH = 550, MIN_HEIGHT = 516 };
 static const SDL_Color background = {17, 22, 27, 255};
 static const SDL_Color field_bg = {24, 31, 37, 255};
@@ -35,13 +36,16 @@ typedef struct {
     SDL_Renderer *renderer;
     TTF_Font *heading, *label, *input;
     field fields[XSIXEL];
-    SDL_FRect controls[CONNECT + 1];
+    SDL_FRect controls[LOGO + 1];
+    st_logo *logo;
+    Uint64 frame_deadline;
     st_connect_form *form;
     size_t cursor, anchor;
     int focus;
     float x, y, width, scale;
     const char *message;
-    bool error, pressed;
+    bool error;
+    int pressed;
 } prompt;
 
 void st_connect_defaults(st_connect_form *form)
@@ -157,6 +161,7 @@ static bool layout(prompt *p)
     p->x = (w - p->width) / 2;
     p->y = SDL_max(20.f, (h - 478.f) / 2);
     float x = p->x, y = p->y + 90, width = p->width;
+    p->controls[LOGO] = (SDL_FRect){w - 32 - ST_LOGO_SIZE, 12, ST_LOGO_SIZE, ST_LOGO_SIZE};
     p->controls[HOST] = (SDL_FRect){x, y, width, 36};
     p->controls[USER] = (SDL_FRect){x, y + 65, width - 106, 36};
     p->controls[PORT] = (SDL_FRect){x + width - 90, y + 65, 90, 36};
@@ -222,6 +227,12 @@ static bool render(prompt *p)
     if (!color(p->renderer, background) || !SDL_RenderClear(p->renderer) ||
         !text(p, p->heading, "Connect to a host", ink, p->x, p->y, 0) ||
         !text(p, p->label, "Use a private key and a verified host entry.", muted, p->x, p->y + 35, 0)) return false;
+    SDL_FRect logo = p->controls[LOGO];
+    if (!st_logo_draw(p->logo, &logo, &p->frame_deadline)) return false;
+    if (p->focus == LOGO || SDL_PointInRectFloat(&mouse, &logo)) {
+        SDL_FRect ring = {logo.x - 2, logo.y - 2, logo.w + 4, logo.h + 4};
+        if (!color(p->renderer, accent) || !SDL_RenderRect(p->renderer, &ring)) return false;
+    }
     if (p->form->xsixel)
         p->fields[COMMAND] = (field){"Window manager", "wmaker (Window Maker)",
                                      p->form->window_manager, sizeof(p->form->window_manager)};
@@ -245,7 +256,7 @@ static bool render(prompt *p)
         if (!color(p->renderer, accent) || !SDL_RenderRect(p->renderer, &ring)) return false;
     }
     bool hovered = SDL_PointInRectFloat(&mouse, &button);
-    SDL_Color action = hovered ? (p->pressed ? accent_pressed : accent_hover) : accent;
+    SDL_Color action = hovered ? (p->pressed == CONNECT ? accent_pressed : accent_hover) : accent;
     if (!box(p->renderer, button, action, action) ||
         !text(p, p->input, "Connect", background, button.x + 27, button.y + 10, 0)) return false;
     if (p->message && !text(p, p->label, p->message, p->error ? error_ink : muted,
@@ -347,6 +358,8 @@ int st_connect_prompt(st_connect_form *form, const char *font, const char *messa
     p.label = TTF_OpenFont(font, 13);
     p.input = TTF_OpenFont(font, 15);
     if (!p.renderer || !p.heading || !p.label || !p.input) goto cleanup;
+    p.logo = st_logo_create(p.renderer);
+    if (!p.logo) goto cleanup;
     TTF_SetFontStyle(p.heading, TTF_STYLE_BOLD);
     if (!SDL_ShowWindow(p.window) || !SDL_StartTextInput(p.window)) goto cleanup;
     focus(&p, HOST);
@@ -354,21 +367,25 @@ int st_connect_prompt(st_connect_form *form, const char *font, const char *messa
     for (;;) {
         if (!render(&p)) break;
         SDL_Event event;
-        if (!SDL_WaitEvent(&event)) break;
+        Uint64 now = SDL_GetTicks();
+        Sint32 delay = p.frame_deadline > now ? (Sint32)(p.frame_deadline - now) : 0;
+        if (!SDL_WaitEventTimeout(&event, delay)) continue;
         SDL_WindowID id = SDL_GetWindowID(p.window);
         if (event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == id)) {
             result = 0;
             break;
         }
-        bool submit = false;
+        bool submit = false, open_logo = false;
         if (event.type == SDL_EVENT_KEY_DOWN && event.key.windowID == id) {
             SDL_KeyboardEvent key = event.key;
             if (key.key == SDLK_TAB) {
-                int direction = key.mod & SDL_KMOD_SHIFT ? CONNECT : 1;
-                int next = (p.focus + direction) % (CONNECT + 1);
+                int direction = key.mod & SDL_KMOD_SHIFT ? LOGO : 1;
+                int next = (p.focus + direction) % (LOGO + 1);
                 if (next == XSIXEL && !form->xsixel_available)
-                    next = (next + direction) % (CONNECT + 1);
+                    next = (next + direction) % (LOGO + 1);
                 focus(&p, next);
+            } else if (p.focus == LOGO && (key.key == SDLK_RETURN || key.key == SDLK_KP_ENTER || key.key == SDLK_SPACE)) {
+                open_logo = !key.repeat;
             } else if (p.focus == XSIXEL && key.key == SDLK_SPACE) {
                 if (!key.repeat) form->xsixel = !form->xsixel;
             } else if (key.key == SDLK_RETURN || key.key == SDLK_KP_ENTER) submit = !key.repeat;
@@ -380,20 +397,25 @@ int st_connect_prompt(st_connect_form *form, const char *font, const char *messa
             replace(&p, event.text.text);
         } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.windowID == id && event.button.button == SDL_BUTTON_LEFT) {
             SDL_FPoint click = {event.button.x, event.button.y};
-            for (int i = 0; i <= CONNECT; ++i) {
+            for (int i = 0; i <= LOGO; ++i) {
                 if (i == XSIXEL && !form->xsixel_available) continue;
                 if (!SDL_PointInRectFloat(&click, &p.controls[i])) continue;
                 focus(&p, i);
                 if (i == XSIXEL) form->xsixel = !form->xsixel;
-                p.pressed = i == CONNECT;
+                p.pressed = i;
                 break;
             }
         } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.windowID == id && event.button.button == SDL_BUTTON_LEFT) {
             SDL_FPoint release = {event.button.x, event.button.y};
-            submit = p.pressed && SDL_PointInRectFloat(&release, &p.controls[CONNECT]);
-            p.pressed = false;
+            open_logo = p.pressed == LOGO && SDL_PointInRectFloat(&release, &p.controls[LOGO]);
+            submit = p.pressed == CONNECT && SDL_PointInRectFloat(&release, &p.controls[CONNECT]);
+            p.pressed = -1;
         } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && event.window.windowID == id) {
-            p.pressed = false;
+            p.pressed = -1;
+        }
+        if (open_logo && !SDL_OpenURL("https://dyne.org")) {
+            p.message = "Could not open dyne.org in the default browser.";
+            p.error = true;
         }
         if (submit) {
             int invalid;
@@ -408,6 +430,7 @@ int st_connect_prompt(st_connect_form *form, const char *font, const char *messa
     }
 cleanup:
     if (p.window) SDL_StopTextInput(p.window);
+    st_logo_destroy(p.logo);
     TTF_CloseFont(p.input);
     TTF_CloseFont(p.label);
     TTF_CloseFont(p.heading);

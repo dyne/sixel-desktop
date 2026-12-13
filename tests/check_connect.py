@@ -92,6 +92,25 @@ def click_connect(connection, window):
     connection.sync()
 
 
+def check_logo(connection, app, window, opened):
+    geometry = window.get_geometry()
+    left, top = geometry.width - 32 - 88, 12
+
+    def pixels():
+        return window.get_image(left, top, 88, 88, X.ZPixmap, 0xffffffff).data
+
+    first = pixels()
+    wait(lambda: pixels() != first, app, 'idle logo animation')
+    xtest.fake_input(connection, X.MotionNotify, x=geometry.x + left + 44, y=geometry.y + top + 44)
+    xtest.fake_input(connection, X.ButtonPress, 1)
+    xtest.fake_input(connection, X.ButtonRelease, 1)
+    connection.sync()
+    wait(lambda: opened.exists() and opened.read_text() == 'https://dyne.org\n',
+         app, 'logo opens the Dyne.org URL')
+    press(connection, 'Tab')  # Return to the Host field.
+    connection.sync()
+
+
 def capture(connection, process, window, path):
     geometry = window.get_geometry()
     pixels = settled_native(window, geometry.width, geometry.height, connection, process, path.stem)
@@ -159,7 +178,13 @@ def main():
                                          '-nolisten', 'tcp', '-ac'], pass_fds=[fd.fileno()], stdout=log, stderr=log)
             number = ':' + wait(lambda: display_file.read_text().strip(), xvfb, 'Xvfb')
             connection = display.Display(number)
-            env = dict(os.environ, DISPLAY=number, SDL_VIDEODRIVER='x11', HOME=str(root))
+            opened = root / 'opened-url'
+            opener = root / 'xdg-open'
+            opener.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> ' + shlex.quote(str(opened)) + '\n')
+            opener.chmod(0o700)
+            env = dict(os.environ, DISPLAY=number, SDL_VIDEODRIVER='x11', HOME=str(root),
+                       PATH=str(root) + os.pathsep + os.environ['PATH'],
+                       DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(root / 'no-session-bus'))
             with (evidence / 'client.log').open('wb') as log:
                 app = subprocess.Popen([client], env=env, stdout=log, stderr=log)
 
@@ -170,6 +195,7 @@ def main():
             wait(lambda: form.get_geometry().width == 550, app, 'minimum-width form')
             capture(connection, app, form, evidence / 'connection-form-compact.png')
             form.set_input_focus(X.RevertToParent, X.CurrentTime)
+            check_logo(connection, app, form, opened)
             press(connection, 'Return')  # Empty host shows a local validation error.
             connection.sync()
             geometry = form.get_geometry()

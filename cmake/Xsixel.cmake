@@ -5,15 +5,6 @@ find_package(zstd CONFIG REQUIRED)
 find_program(ZSTD_EXECUTABLE NAMES zstd
   HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/zstd"
   REQUIRED)
-include(FetchContent)
-if(POLICY CMP0135)
-  cmake_policy(SET CMP0135 NEW)
-endif()
-FetchContent_Declare(incbin
-  URL https://codeload.github.com/graphitemaster/incbin/tar.gz/22061f51fe9f2f35f061f85c2b217b55dd75310d
-  URL_HASH SHA256=5e98934364bbb09fa1c0cc46b612f22c87cc9d1df80dd8ea15078a69cf82cfff)
-FetchContent_MakeAvailable(incbin)
-
 set(xsixel_inputs ${SIXEL_XSIXEL_BINARIES} ${SIXEL_XSIXEL_BINARY})
 list(REMOVE_DUPLICATES xsixel_inputs)
 set(xsixel_incbins "")
@@ -63,20 +54,8 @@ endforeach()
 configure_file(src/ssh/xsixel-payloads.h.in xsixel-payloads.h @ONLY)
 
 set(xsixel_source "${CMAKE_CURRENT_SOURCE_DIR}/src/ssh/xsixel.c")
-if(MSVC)
-  add_executable(sixel-incbin "${incbin_SOURCE_DIR}/incbin.c")
-  set(xsixel_data "${CMAKE_CURRENT_BINARY_DIR}/xsixel-data.c")
-  set(xsixel_header "${CMAKE_CURRENT_BINARY_DIR}/xsixel-payloads.h")
-  add_custom_command(OUTPUT "${xsixel_data}"
-    COMMAND sixel-incbin -o "${xsixel_data}" "${xsixel_header}"
-    DEPENDS sixel-incbin "${xsixel_header}" ${xsixel_payloads}
-    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}" VERBATIM)
-  target_sources(sixel-ssh PRIVATE "${xsixel_data}")
-else()
-  set_source_files_properties("${xsixel_source}" PROPERTIES
-    OBJECT_DEPENDS "${xsixel_payloads}"
-    COMPILE_OPTIONS "-Wa,-I,${CMAKE_CURRENT_BINARY_DIR}")
-endif()
+sixel_embed(sixel-ssh "${xsixel_source}" "${CMAKE_CURRENT_BINARY_DIR}/xsixel-payloads.h"
+  "${CMAKE_CURRENT_BINARY_DIR}" ${xsixel_payloads})
 
 # Preserve shell quoting through the remote account's shell, then C quoting.
 foreach(script prepare start)
@@ -93,10 +72,9 @@ endforeach()
 
 target_sources(sixel-ssh PRIVATE "${xsixel_source}")
 target_compile_definitions(sixel-ssh PRIVATE SIXEL_HAS_XSIXEL)
-target_include_directories(sixel-ssh PRIVATE "${incbin_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(sixel-ssh PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(sixel-ssh PRIVATE zstd::libzstd_static)
 if(SIXEL_DESKTOP)
-  install(FILES "${incbin_SOURCE_DIR}/UNLICENSE" DESTINATION "${sixel_resources_dir}/licenses" RENAME incbin.txt)
   set(SIXEL_XSIXEL_NOTICES "" CACHE PATH "License notices for the bundled Xsixel binaries")
   if(SIXEL_XSIXEL_NOTICES)
     install(DIRECTORY "${SIXEL_XSIXEL_NOTICES}/" DESTINATION "${sixel_resources_dir}/licenses/xsixel")
