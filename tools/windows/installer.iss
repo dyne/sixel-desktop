@@ -26,11 +26,11 @@ LicenseFile={#ProductLicenseFile}
 UninstallDisplayName={#ProductName}
 UninstallDisplayIcon={app}{#ProductBinSuffix}\{#ProductGuiExe}
 PrivilegesRequired=lowest
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#InnoArch}
+ArchitecturesInstallIn64BitMode={#InnoArch}
 WizardStyle=modern
 SolidCompression=yes
-OutputBaseFilename=sixel-desktop-windows-x86_64-setup
+OutputBaseFilename=sixel-desktop-windows-{#AssetArch}-setup
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

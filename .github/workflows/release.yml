@@ -398,12 +398,28 @@ jobs:
           compression-level: 0
 
   windows:
-    name: Native Windows (x86_64)
+    name: Native Windows (${{ matrix.arch }})
     needs: [version, xsixel, xsixel-bsd]
-    runs-on: windows-2025
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            msvc: x64
+            component: Microsoft.VisualStudio.Component.VC.Tools.x86.x64
+            runner: windows-2025
+            tool: vcpkg.exe
+            tool_sha256: 2a4ae1467b9e797964c60c919d057b9e5dc1ec03f4b9632c1150026db25201f2
+          - arch: arm64
+            msvc: arm64
+            component: Microsoft.VisualStudio.Component.VC.Tools.ARM64
+            runner: windows-11-arm
+            tool: vcpkg-arm64.exe
+            tool_sha256: 54b9c0ad081aca41bd07c2bb2c661d66b7e4788c7c2d40c500468bb5b7f122a5
     timeout-minutes: 45
     env:
-      VCPKG_TARGET_TRIPLET: x64-windows-static-release
+      VCPKG_TARGET_TRIPLET: ${{ matrix.msvc }}-windows-static-release
     defaults:
       run:
         shell: pwsh
@@ -451,8 +467,8 @@ jobs:
           Copy-Item -LiteralPath $fixture -Destination (Join-Path $bin 'sixel-desktop-gui.exe')
           Copy-Item -LiteralPath assets/fonts/DejaVuSansMono.ttf -Destination $fonts
           Copy-Item -LiteralPath LICENSE, COPYING -Destination $stage
-          ./tools/windows/build-installer.ps1 -Version 0.0.1 -Stage $stage -OutputDirectory $output
-          ./tests/check_windows_installer.ps1 -Installer (Join-Path $output 'sixel-desktop-windows-x86_64-setup.exe') -Version 0.0.1 -Fixture
+          ./tools/windows/build-installer.ps1 -Version 0.0.1 -Stage $stage -OutputDirectory $output -Architecture ${{ matrix.arch }}
+          ./tests/check_windows_installer.ps1 -Installer (Join-Path $output 'sixel-desktop-windows-${{ matrix.arch }}-setup.exe') -Version 0.0.1 -Fixture
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: microsoft/vcpkg
@@ -483,11 +499,11 @@ jobs:
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE, $env:VCPKG_DOWNLOADS | Out-Null
           $toolMetadata = ConvertFrom-StringData (Get-Content -Raw 'vcpkg/scripts/vcpkg-tool-metadata.txt')
           $toolTag = $toolMetadata.VCPKG_TOOL_RELEASE_TAG
-          $toolSha256 = '2a4ae1467b9e797964c60c919d057b9e5dc1ec03f4b9632c1150026db25201f2' # vcpkg.exe, 2026-09-26
-          $tool = Join-Path $env:VCPKG_DOWNLOADS "vcpkg-$toolTag-x64.exe"
+          $toolSha256 = '${{ matrix.tool_sha256 }}' # 2026-09-26
+          $tool = Join-Path $env:VCPKG_DOWNLOADS "vcpkg-$toolTag-${{ matrix.arch }}.exe"
           if (!(Test-Path -LiteralPath $tool) -or (Get-FileHash -LiteralPath $tool -Algorithm SHA256).Hash -ne $toolSha256) {
             # Use a fresh release redirect if a previous signed URL has expired.
-            $url = "https://github.com/microsoft/vcpkg-tool/releases/download/$toolTag/vcpkg.exe?run=$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+            $url = "https://github.com/microsoft/vcpkg-tool/releases/download/$toolTag/${{ matrix.tool }}?run=$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
             curl.exe --fail --silent --show-error --location --retry 3 --retry-all-errors --connect-timeout 15 --max-time 120 --output "$tool.part" $url
             if ((Get-FileHash -LiteralPath "$tool.part" -Algorithm SHA256).Hash -ne $toolSha256) {
               throw "vcpkg.exe checksum mismatch for $toolTag"
@@ -496,10 +512,10 @@ jobs:
           }
           Copy-Item -LiteralPath $tool -Destination 'vcpkg/vcpkg.exe' -Force
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-          $visualStudio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $visualStudio = & $vswhere -latest -products '*' -requires ${{ matrix.component }} -property installationPath
           if (-not $visualStudio) { throw 'MSVC installation not found' }
           Import-Module (Join-Path $visualStudio 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
-          Enter-VsDevShell -VsInstallPath $visualStudio -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          Enter-VsDevShell -VsInstallPath $visualStudio -SkipAutomaticLocation -DevCmdArguments '-arch=${{ matrix.msvc }} -host_arch=${{ matrix.msvc }}'
           Get-Command cl.exe -ErrorAction Stop
           $payloadRoot = Join-Path $env:RUNNER_TEMP 'xsixel-payloads'
           cmake -S . -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl `
@@ -521,21 +537,21 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $build = Join-Path $env:RUNNER_TEMP build
           cmake --build $build --config Release --target win-installer
-          $installer = Join-Path $build 'installer/sixel-desktop-windows-x86_64-setup.exe'
-          $receipt = Join-Path $build 'installer/windows-installer.json'
-          ./tests/check_windows_installer.ps1 -Installer $installer -Version $env:VERSION -Receipt $receipt -XsixelArchitectures x86_64,aarch64,armhf,riscv64,openbsd-amd64,freebsd-amd64
+          $installer = Join-Path $build 'installer/sixel-desktop-windows-${{ matrix.arch }}-setup.exe'
+          $receipt = Join-Path $build 'installer/windows-installer-${{ matrix.arch }}.json'
+          ./tests/check_windows_installer.ps1 -Installer $installer -Version $env:VERSION -Receipt $receipt -Architecture ${{ matrix.arch }} -XsixelArchitectures x86_64,aarch64,armhf,riscv64,openbsd-amd64,freebsd-amd64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
-          name: windows-installer-logs
+          name: windows-installer-logs-${{ matrix.arch }}
           path: ${{ runner.temp }}/installer-smoke/*.log
           if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: release-windows-x86_64
+          name: release-windows-${{ matrix.arch }}
           path: |
-            ${{ runner.temp }}/build/installer/sixel-desktop-windows-x86_64-setup.exe
-            ${{ runner.temp }}/build/installer/windows-installer.json
+            ${{ runner.temp }}/build/installer/sixel-desktop-windows-${{ matrix.arch }}-setup.exe
+            ${{ runner.temp }}/build/installer/windows-installer-${{ matrix.arch }}.json
           if-no-files-found: error
           compression-level: 0
 
@@ -563,16 +579,18 @@ jobs:
             printf 'A newer main revision will run the release workflow.\n'
             exit 0
           fi
-          windows=sixel-desktop-windows-x86_64-setup.exe
-          assets=(sixel-desktop-linux-x86_64.tar.gz sixel-desktop-{openbsd,freebsd}-amd64.tar.gz "$windows" sixel-desktop-macos-{arm64,x86_64}.zip xsixel-linux-{x86_64,aarch64,armhf,riscv64}.tar.gz xsixel-{openbsd,freebsd}-amd64.tar.gz)
+          assets=(sixel-desktop-linux-x86_64.tar.gz sixel-desktop-{openbsd,freebsd}-amd64.tar.gz sixel-desktop-windows-{x86_64,arm64}-setup.exe sixel-desktop-macos-{arm64,x86_64}.zip xsixel-linux-{x86_64,aarch64,armhf,riscv64}.tar.gz xsixel-{openbsd,freebsd}-amd64.tar.gz)
           for asset in "${assets[@]}"; do
             test -s "$asset"
           done
-          digest=$(sha256sum -- "$windows" | cut -d ' ' -f1)
-          jq -e --arg filename "$windows" --arg digest "$digest" --arg version "${TAG#v}" --arg sha "$GITHUB_SHA" \
-            '.asset == $filename and .sha256 == $digest and .version == $version and .commit == $sha
-             and .architecture == "x86_64" and .scope == "current-user" and .authenticode == "NotSigned"' \
-            windows-installer.json > /dev/null
+          for arch in x86_64 arm64; do
+            windows="sixel-desktop-windows-$arch-setup.exe"
+            digest=$(sha256sum -- "$windows" | cut -d ' ' -f1)
+            jq -e --arg arch "$arch" --arg filename "$windows" --arg digest "$digest" --arg version "${TAG#v}" --arg sha "$GITHUB_SHA" \
+              '.asset == $filename and .sha256 == $digest and .version == $version and .commit == $sha
+               and .architecture == $arch and .scope == "current-user" and .authenticode == "NotSigned"' \
+              "windows-installer-$arch.json" > /dev/null
+          done
           sha256sum "${assets[@]}" > SHA256SUMS.txt
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --generate-notes "${assets[@]}" SHA256SUMS.txt

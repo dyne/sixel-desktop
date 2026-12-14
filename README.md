@@ -23,7 +23,7 @@ Choose a package for the computer you’re connecting **from** on the
 
 | Your computer | How to start |
 | --- | --- |
-| Windows x64 | Run the Setup installer, then open the app from the Start menu. Setup installs for your account. |
+| Windows x64 or Arm64 | Run the matching x86_64 or arm64 Setup installer, then open the app from the Start menu. Setup installs for your account. |
 | macOS 15 or later | Download the Apple Silicon (`arm64`) or Intel (`x86_64`) zip, unzip it and move the app to Applications. The app is ad-hoc signed and has no Apple notarization. |
 | OpenBSD 8.0 amd64 | Install `sdl3 harfbuzz libssh2 zstd` with `pkg_add`, extract the OpenBSD archive and run `./bin/sixel-desktop`. |
 | FreeBSD 14.4 amd64 | Install `sdl3 sdl3_ttf libssh2 zstd` with `pkg install`, extract the FreeBSD archive and run `./bin/sixel-desktop`. |

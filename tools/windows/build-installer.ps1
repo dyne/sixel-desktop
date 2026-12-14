@@ -9,6 +9,7 @@ param(
     [Parameter(ParameterSetName = 'Build')][string]$Configuration = 'Release',
     [Parameter(ParameterSetName = 'Build')][string]$DependencyShare,
     [Parameter(Mandatory, ParameterSetName = 'Stage')][string]$Stage,
+    [Parameter(ParameterSetName = 'Stage')][ValidateSet('x86_64', 'arm64')][string]$Architecture,
     [string]$Compiler = $env:ISCC,
     [string]$Python = 'python'
 )
@@ -52,11 +53,15 @@ try {
         }
     }
 
+    if (-not $Architecture) {
+        $Architecture = & (Join-Path $PSScriptRoot 'pe-architecture.ps1') (Join-Path $Stage 'bin/sixel-desktop.exe')
+    }
+    $innoArch = if ($Architecture -eq 'arm64') { 'arm64' } else { 'x64compatible' }
     & $Python -B (Join-Path $PSScriptRoot 'product_metadata.py') inno `
         --product (Join-Path $PSScriptRoot product.json) --version $Version --output $include.FullName
     & $Compiler "/O$output" "/DProductInclude=$($include.FullName)" "/DMyAppVersion=$Version" `
-        "/DStageDir=$Stage" (Join-Path $PSScriptRoot installer.iss)
-    $asset = Join-Path $output sixel-desktop-windows-x86_64-setup.exe
+        "/DStageDir=$Stage" "/DInnoArch=$innoArch" "/DAssetArch=$Architecture" (Join-Path $PSScriptRoot installer.iss)
+    $asset = Join-Path $output "sixel-desktop-windows-$Architecture-setup.exe"
     if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) { throw "ISCC did not produce $asset" }
 } finally {
     Remove-Item -LiteralPath $include.FullName -ErrorAction SilentlyContinue

@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory)][string]$Version,
     [switch]$Fixture,
     [string]$Receipt,
+    [ValidateSet('x86_64', 'arm64')][string]$Architecture = 'x86_64',
     [string[]]$XsixelArchitectures
 )
 
@@ -168,6 +169,10 @@ try {
 }
 
 $client = Full-Path (Join-Path $defaultPath "bin/$($product.executable)")
+foreach ($exe in $product.executable, $product.guiExecutable) {
+    $actual = & (Join-Path $PSScriptRoot '../tools/windows/pe-architecture.ps1') (Join-Path $defaultPath "bin/$exe")
+    if ($actual -ne $Architecture) { throw "Expected $Architecture in $exe, found $actual" }
+}
 $installedProduct = (Get-Item -LiteralPath $client).VersionInfo
 if ($installedProduct.ProductVersion -cne $Version -or $installedProduct.CompanyName -cne $product.publisher -or
     $installedProduct.ProductName -cne $product.name) { throw 'Unexpected installed client version metadata' }
@@ -205,7 +210,7 @@ Remove-Installation $defaultPath 'uninstall.log'
     version = $Version
     commit = $env:GITHUB_SHA
     asset = [IO.Path]::GetFileName($Installer)
-    architecture = 'x86_64'
+    architecture = $Architecture
     scope = 'current-user'
     authenticode = $signature
     sha256 = (Get-FileHash -LiteralPath $Installer -Algorithm SHA256).Hash.ToLowerInvariant()

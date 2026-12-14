@@ -36,9 +36,9 @@ job, place all six `xsixel-*.tar.gz` archives in
 `xsixel-payloads/`, and run `sh tools/build-bsd.sh VERSION` from the checkout.
 Replace `VERSION` with the numeric release version, for example `0.17.0`.
 
-## Windows x64
+## Windows x64 and Arm64
 
-The release uses MSVC and static vcpkg libraries. Use the configure command
+CI builds and tests each Windows client on a matching native runner with MSVC and static vcpkg libraries. Use the configure command
 in the Windows job of the [release workflow](https://github.com/dyne/sixel-desktop/blob/main/.github/workflows/release.yml).
 The `xsixel` vcpkg feature supplies the Zstd library and compression tool.
 With Inno Setup 6 installed, build the installer from PowerShell.
