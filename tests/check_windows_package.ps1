@@ -9,10 +9,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
-$client = Join-Path $Package 'bin/sixel-desktop.exe'
-$font = Join-Path $Package 'share/sixel-desktop/fonts/DejaVuSansMono.ttf'
+$client = Join-Path $Package 'bin/ssh-desktop.exe'
+$font = Join-Path $Package 'share/ssh-desktop/fonts/DejaVuSansMono.ttf'
 if (-not (Test-Path -LiteralPath $font -PathType Leaf)) { throw 'Packaged font is missing' }
-if ((& $client --version) -cne "sixel-desktop $Version") { throw 'Wrong version in installed Windows client' }
+if ((& $client --version) -cne "ssh-desktop $Version") { throw 'Wrong version in installed Windows client' }
 if ($XsixelArchitectures.Count) {
     $embedded = @(& $client --xsixel-architectures)
     if (($embedded -join ',') -cne ($XsixelArchitectures -join ',')) {
@@ -53,7 +53,7 @@ try {
     $sshArguments = @(
         'ci@127.0.0.1', '--port', $port, '--identity', 'unused', '--known-hosts', 'unused'
     )
-    if ($XsixelArchitectures.Count) { $sshArguments += '--xsixel', '--window-manager', 'wmaker' }
+    if ($XsixelArchitectures.Count) { $sshArguments += '--window-manager', 'wmaker' }
     $app = Start-Process -FilePath $client -NoNewWindow -PassThru -ArgumentList $sshArguments
     if (-not $accepted.Wait(15000)) { throw 'Windows SSH client did not connect to loopback' }
     $peer = $accepted.Result

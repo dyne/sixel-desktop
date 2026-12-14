@@ -12,7 +12,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef SIXEL_BUNDLED_X11_LOCALE
+#ifndef _WIN32
+#include <pwd.h>
 #include <unistd.h>
 #endif
 
@@ -69,7 +70,6 @@ static connection_attempt *start_connection(st_ssh_config config, const st_conne
     config.user = attempt->values.user;
     config.identity = attempt->values.identity_path;
     config.known_hosts = attempt->values.known_hosts_path;
-    config.command = config.command ? attempt->values.command : NULL;
     config.window_manager = config.window_manager ? attempt->values.window_manager : NULL;
     attempt->config = config;
     attempt->thread = SDL_CreateThread(prepare_connection, "SSH resolver", attempt);
@@ -196,10 +196,10 @@ static int run_terminal(const launch_options *options, const char *font, char *m
     live_input live = {.dest = &dest, .ssh_state = 1};
     FILE *input = NULL;
     int result = 0;
-    bool connected = false, eof = false, watching_resize = false;
+    bool eof = false, watching_resize = false;
 
     if (config.xsixel) {
-        char *directory = gui ? SDL_GetPrefPath("dyne", "sixel-desktop") : NULL;
+        char *directory = gui ? SDL_GetPrefPath("dyne", "ssh-desktop") : NULL;
         char *path = NULL;
         if (directory) SDL_asprintf(&path, "%sxsixel.log", directory);
         const char *log_path = gui ? path : options->xsixel_log;
@@ -237,7 +237,6 @@ static int run_terminal(const launch_options *options, const char *font, char *m
     SDL_Window *native = st_window_native(window);
     if (input) st_window_enable_replay(window);
     if (gui) {
-        SDL_SetWindowTitle(native, "sixel-desktop | Resolving host");
         if (!st_window_present(window)) {
             result = session_error(message, "Window: %s", SDL_GetError());
             goto cleanup;
@@ -293,7 +292,6 @@ static int run_terminal(const launch_options *options, const char *font, char *m
                 result = session_error(message, "SSH: %s", st_ssh_error(dest.ssh));
                 break;
             }
-            SDL_SetWindowTitle(native, "sixel-desktop | Connecting");
         }
         if (dest.ssh) {
             advance_ssh(&live);
@@ -302,31 +300,12 @@ static int run_terminal(const launch_options *options, const char *font, char *m
             else if (live.log_failed) result = session_error(message, "Could not write the Xsixel diagnostic log.");
             else if (live.failed) result = session_error(message, "Could not render or record the SSH stream.");
             else if (step == 0) {
-                if (config.command || config.xsixel) {
-                    int exit_status = st_ssh_exit_status(dest.ssh);
-                    if (gui && config.xsixel && exit_status == 0) {
-                        snprintf(message, 256, "Xsixel session ended.");
-                        closed = true;
-                    } else if (gui) {
-                        snprintf(message, 256, "%s finished with exit status %d.",
-                                 config.xsixel ? "Xsixel" : "Command", exit_status);
-                        SDL_SetWindowTitle(native, message);
-                        st_ssh_destroy(dest.ssh);
-                        dest.ssh = NULL;
-                    } else {
-                        result = exit_status;
-                        closed = true;
-                    }
-                } else {
-                    if (gui) snprintf(message, 256, "SSH session ended.");
-                    closed = true;
+                result = st_ssh_exit_status(dest.ssh);
+                if (gui) {
+                    if (result) snprintf(message, 256, "Xsixel exited with status %d.", result);
+                    else snprintf(message, 256, "Xsixel session ended.");
                 }
-            } else if (gui && !connected && st_ssh_ready(dest.ssh)) {
-                connected = true;
-                char title[384];
-                snprintf(title, sizeof(title), "sixel-desktop | %s%s@%s",
-                         config.xsixel ? "Xsixel | " : "", config.user, config.host);
-                SDL_SetWindowTitle(native, title);
+                closed = true;
             }
         } else if (input && !eof) {
             unsigned char bytes[4096];
@@ -368,10 +347,6 @@ static int connect_gui(const char *font)
 {
     st_connect_form form;
     st_connect_defaults(&form);
-    form.xsixel_available = st_ssh_xsixel_available() != 0;
-#if defined(_WIN32) || defined(__APPLE__) || defined(__OpenBSD__) || defined(__FreeBSD__)
-    form.xsixel = form.xsixel_available;
-#endif
     char message[256] = "";
     bool error = false;
     for (;;) {
@@ -381,18 +356,39 @@ static int connect_gui(const char *font)
             .host = form.host, .user = form.user, .port = atoi(form.port),
             .compression = 1,
             .identity = form.identity_path, .known_hosts = form.known_hosts_path,
-            .command = !form.xsixel && form.command[0] ? form.command : NULL,
-            .xsixel = form.xsixel, .window_manager = form.xsixel ? form.window_manager : NULL
+            .xsixel = 1, .window_manager = form.window_manager
         }};
         message[0] = 0;
         error = run_terminal(&options, font, message) != 0;
     }
 }
 
+static const char *local_username(void)
+{
+#ifdef _WIN32
+    return SDL_getenv("USERNAME");
+#else
+    struct passwd *account = getpwuid(getuid());
+    return account ? account->pw_name : NULL;
+#endif
+}
+
+static const char usage[] =
+    "Usage: ssh-desktop [[user@]host [--port N] [--identity FILE] [--known-hosts FILE]]\n"
+    "  No arguments: open the connection form. With a host: open the desktop directly.\n"
+    "  Desktop: [--window-manager NAME] [--xsixel-log FILE] [--no-compress]\n"
+    "  Display: [--size 800x600] [--font FILE]\n"
+    "  Replay: --replay FILE [--replies FILE]\n"
+    "  Diagnostics: --version | --xsixel-architectures\n";
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "--help")) {
+        fputs(usage, stdout);
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "--version")) {
-        puts("sixel-desktop " SIXEL_VERSION);
+        puts("ssh-desktop " SIXEL_VERSION);
         return 0;
     }
     if (argc == 2 && !strcmp(argv[1], "--xsixel-architectures")) {
@@ -406,12 +402,12 @@ int main(int argc, char **argv)
 #ifdef __APPLE__
     const char *font_relative = "fonts/DejaVuSansMono.ttf";
 #else
-    const char *font_relative = "../share/sixel-desktop/fonts/DejaVuSansMono.ttf";
+    const char *font_relative = "../share/ssh-desktop/fonts/DejaVuSansMono.ttf";
 #endif
     if (!base || snprintf(installed_font, sizeof(installed_font), "%s%s", base, font_relative) >= (int)sizeof(installed_font)) return 1;
 #ifdef SIXEL_BUNDLED_X11_LOCALE
     char locale[4096];
-    int locale_length = snprintf(locale, sizeof(locale), "%s../share/sixel-desktop/x11-locale", base);
+    int locale_length = snprintf(locale, sizeof(locale), "%s../share/ssh-desktop/x11-locale", base);
     if (locale_length > 0 && (size_t)locale_length < sizeof(locale) && access(locale, R_OK) == 0)
         SDL_setenv_unsafe("XLOCALEDIR", locale, 0);
 #endif
@@ -426,7 +422,9 @@ int main(int argc, char **argv)
     const bool gui = argc == 1;
     launch_options options = {.width = 800, .height = 600, .ssh = {.port = 22, .compression = 1}};
     const char *remote = NULL;
-    char target[1024];
+    st_connect_form defaults;
+    st_connect_defaults(&defaults);
+    char target[sizeof(defaults.host) + sizeof(defaults.user)];
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--replay") && i + 1 < argc) options.replay = argv[++i];
         else if (!strcmp(argv[i], "--font") && i + 1 < argc) font = argv[++i];
@@ -451,10 +449,7 @@ int main(int argc, char **argv)
             if (sscanf(argv[++i], "%dx%d", &options.width, &options.height) != 2) return 2;
         } else if (argv[i][0] != '-' && !remote) remote = argv[i];
         else {
-            fputs("Usage: sixel-desktop [--replay FILE [--replies FILE] | user@host --identity FILE --known-hosts FILE [--port N] [--no-compress] [--command STRING | --xsixel]]\n"
-                  "Common: [--size 800x600] [--font FILE]\n"
-                  "Xsixel: [--window-manager NAME] [--xsixel-log FILE]\n"
-                  "Manual Xsixel: --sixel-plus with --command STRING\n", stderr);
+            fputs(usage, stderr);
             return 2;
         }
     }
@@ -462,6 +457,7 @@ int main(int argc, char **argv)
         (!remote && (options.record || options.report || options.ssh.command || options.ssh.xsixel ||
                      options.ssh.window_manager)) ||
         options.width < 64 || options.height < 64 || options.width > 8192 || options.height > 8192)) return 2;
+    if (remote && !options.ssh.command) options.ssh.xsixel = 1;
     if (options.ssh.xsixel && options.ssh.command) {
         fputs("--xsixel and --command cannot be combined.\n", stderr);
         return 2;
@@ -471,12 +467,12 @@ int main(int argc, char **argv)
         return 2;
     }
     if (options.xsixel_log && !options.ssh.xsixel) {
-        fputs("--xsixel-log requires --xsixel.\n", stderr);
+        fputs("--xsixel-log requires an SSH desktop destination.\n", stderr);
         return 2;
     }
     if (options.ssh.window_manager && (!options.ssh.xsixel ||
         !st_ssh_xsixel_valid_manager(options.ssh.window_manager))) {
-        fputs("--window-manager requires --xsixel and a remote executable name.\n", stderr);
+        fputs("--window-manager requires an SSH desktop destination and a remote executable name.\n", stderr);
         return 2;
     }
     if (options.ssh.xsixel && !st_ssh_xsixel_available()) {
@@ -484,13 +480,25 @@ int main(int argc, char **argv)
         return 2;
     }
     if (remote) {
-        if (strlen(remote) >= sizeof(target) || !options.ssh.identity || !options.ssh.known_hosts) return 2;
-        strcpy(target, remote);
-        char *at = strrchr(target, '@');
-        if (!at || at == target || !at[1]) return 2;
-        *at = 0;
-        options.ssh.user = target;
-        options.ssh.host = at + 1;
+        if (SDL_strlcpy(target, remote, sizeof(target)) >= sizeof(target)) return 2;
+        char *at = strchr(target, '@');
+        options.ssh.host = at ? at + 1 : target;
+        if (at) *at = '\0';
+        options.ssh.user = at ? target : local_username();
+        if (!options.ssh.user || !*options.ssh.user || !*options.ssh.host ||
+            strpbrk(options.ssh.host, " \t\n\r@/") || strpbrk(options.ssh.user, " \t\n\r")) {
+            fputs("Enter an SSH destination as host or user@host.\n", stderr);
+            return 2;
+        }
+        if (!st_connect_expand_path(options.ssh.identity ? options.ssh.identity : defaults.identity,
+                                    defaults.identity_path) ||
+            !st_connect_expand_path(options.ssh.known_hosts ? options.ssh.known_hosts : defaults.known_hosts,
+                                    defaults.known_hosts_path)) {
+            fputs("Could not resolve the SSH key or known_hosts path.\n", stderr);
+            return 2;
+        }
+        options.ssh.identity = defaults.identity_path;
+        options.ssh.known_hosts = defaults.known_hosts_path;
     }
     if (gui) SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
     if (!SDL_Init(SDL_INIT_VIDEO) || !TTF_Init()) {

@@ -20,6 +20,7 @@ VersionInfoProductTextVersion={#MyAppVersion}
 VersionInfoCopyright={#ProductCopyright}
 DefaultDirName={localappdata}\Programs\{#ProductName}
 DefaultGroupName={#ProductName}
+UsePreviousGroup=no
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 LicenseFile={#ProductLicenseFile}
@@ -30,13 +31,21 @@ ArchitecturesAllowed={#InnoArch}
 ArchitecturesInstallIn64BitMode={#InnoArch}
 WizardStyle=modern
 SolidCompression=yes
-OutputBaseFilename=sixel-desktop-windows-{#AssetArch}-setup
+OutputBaseFilename=ssh-desktop-windows-{#AssetArch}-setup
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+; Retire launchers installed under the previous product name on upgrade.
+Type: files; Name: "{userprograms}\sixel-desktop\sixel-desktop.lnk"; Check: FileExists(ExpandConstant('{app}\bin\sixel-desktop.exe'))
+Type: dirifempty; Name: "{userprograms}\sixel-desktop"; Check: FileExists(ExpandConstant('{app}\bin\sixel-desktop.exe'))
+Type: files; Name: "{userdesktop}\sixel-desktop.lnk"; Check: FileExists(ExpandConstant('{app}\bin\sixel-desktop.exe'))
+Type: files; Name: "{app}\bin\sixel-desktop-gui.exe"
+Type: files; Name: "{app}\bin\sixel-desktop.exe"
 
 [Icons]
 Name: "{group}\{#ProductName}"; Filename: "{app}{#ProductBinSuffix}\{#ProductGuiExe}"; WorkingDir: "{app}"

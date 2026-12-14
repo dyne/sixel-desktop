@@ -20,6 +20,7 @@ $defaultPath = Join-Path $env:LOCALAPPDATA "Programs/$($product.name)"
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) "$($product.name)/$($product.name).lnk"
 $desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) "$($product.name).lnk"
 $marker = Join-Path $upgradePath 'user-owned.txt'
+$previousExe = Join-Path $upgradePath 'bin/sixel-desktop.exe'
 $silent = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 
 # WScript.Shell can convert Unicode shortcut data through the ANSI code page.
@@ -129,6 +130,7 @@ if ($Fixture) {
     $fixtureLog = Join-Path $work 'fixture.log'
     Invoke-Setup $Installer "/SP- $silent /DIR=""$upgradePath"" /LOG=""$fixtureLog"""
     Assert-Registration $Version $upgradePath
+    Copy-Item (Join-Path $upgradePath "bin/$($product.executable)") -Destination $previousExe
     Set-Content -LiteralPath $marker -Value 'preserve me'
     Write-Output 'The older installer fixture registered per-user and installed into a path with spaces and Unicode.'
     exit 0
@@ -152,6 +154,7 @@ if ($signature -ne 'NotSigned') { throw "Unexpected Setup signature state: $sign
 $upgradeLog = Join-Path $work 'upgrade.log'
 Invoke-Setup $Installer "/SP- $silent /LOG=""$upgradeLog"""
 Assert-Registration $Version $upgradePath
+if (Test-Path -LiteralPath $previousExe) { throw 'Upgrade retained the previous product executable' }
 if ((Get-Content -Raw -LiteralPath $marker).Trim() -cne 'preserve me') { throw 'Upgrade lost user data' }
 $upgraded = Join-Path $upgradePath "bin/$($product.executable)"
 if ((& $upgraded --version) -cne "$($product.name) $Version") { throw 'Upgrade did not replace the executable' }
@@ -185,8 +188,8 @@ $app = $null
 try {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     do {
-        $app = Get-Process -Name sixel-desktop -ErrorAction SilentlyContinue |
-            Where-Object { (Full-Path $_.Path) -ieq $client -and $_.MainWindowTitle -ceq 'sixel-desktop | Connect' } |
+        $app = Get-Process -Name ssh-desktop -ErrorAction SilentlyContinue |
+            Where-Object { (Full-Path $_.Path) -ieq $client -and $_.MainWindowTitle -ceq 'ssh-desktop' } |
             Select-Object -First 1
         if ($app) { break }
         Start-Sleep -Milliseconds 200

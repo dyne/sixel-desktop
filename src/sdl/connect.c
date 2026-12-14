@@ -12,8 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { HOST, USER, PORT, IDENTITY, KNOWN_HOSTS, COMMAND, XSIXEL, CONNECT, LOGO };
-enum { FORM_WIDTH = 680, FORM_HEIGHT = 530, MIN_WIDTH = 550, MIN_HEIGHT = 516 };
+enum { HOST, USER, PORT, IDENTITY, KNOWN_HOSTS, MANAGER, CONNECT, LOGO };
+enum { FORM_WIDTH = 680, FORM_HEIGHT = 490, MIN_WIDTH = 550, MIN_HEIGHT = 476 };
 static const SDL_Color background = {17, 22, 27, 255};
 static const SDL_Color field_bg = {24, 31, 37, 255};
 static const SDL_Color border = {72, 87, 99, 255};
@@ -35,11 +35,10 @@ typedef struct {
     SDL_Window *window;
     SDL_Renderer *renderer;
     TTF_Font *heading, *label, *input;
-    field fields[XSIXEL];
+    field fields[CONNECT];
     SDL_FRect controls[LOGO + 1];
     st_logo *logo;
     Uint64 frame_deadline;
-    st_connect_form *form;
     size_t cursor, anchor;
     int focus;
     float x, y, width, scale;
@@ -56,7 +55,7 @@ void st_connect_defaults(st_connect_form *form)
     strcpy(form->known_hosts, "~/.ssh/known_hosts");
 }
 
-static bool readable_path(const char *entry, char *path)
+bool st_connect_expand_path(const char *entry, char *path)
 {
     if (entry[0] == '~' && (entry[1] == '/' || entry[1] == '\\')) {
         const char *home = SDL_GetUserFolder(SDL_FOLDER_HOME);
@@ -64,8 +63,14 @@ static bool readable_path(const char *entry, char *path)
         int length = snprintf(path, ST_CONNECT_PATH_CAPACITY, "%s%s", home, entry + 2);
         if (length < 0 || length >= ST_CONNECT_PATH_CAPACITY) return false;
     } else {
-        SDL_strlcpy(path, entry, ST_CONNECT_PATH_CAPACITY);
+        if (SDL_strlcpy(path, entry, ST_CONNECT_PATH_CAPACITY) >= ST_CONNECT_PATH_CAPACITY) return false;
     }
+    return true;
+}
+
+static bool readable_path(const char *entry, char *path)
+{
+    if (!st_connect_expand_path(entry, path)) return false;
     SDL_PathInfo info;
     if (!SDL_GetPathInfo(path, &info) || info.type != SDL_PATHTYPE_FILE) return false;
     SDL_IOStream *file = SDL_IOFromFile(path, "rb");
@@ -90,8 +95,8 @@ static const char *validate(st_connect_form *form, int *invalid)
     if (!readable_path(form->identity, form->identity_path)) return "Enter a readable private key file.";
     *invalid = KNOWN_HOSTS;
     if (!readable_path(form->known_hosts, form->known_hosts_path)) return "Enter a readable known_hosts file.";
-    *invalid = COMMAND;
-    if (form->xsixel && !st_ssh_xsixel_valid_manager(form->window_manager))
+    *invalid = MANAGER;
+    if (!st_ssh_xsixel_valid_manager(form->window_manager))
         return "Enter a window manager executable name, such as wmaker or openbox.";
     return NULL;
 }
@@ -139,7 +144,7 @@ static float text_width(prompt *p, const char *value, size_t count)
 static void focus(prompt *p, int index)
 {
     p->focus = index;
-    p->cursor = index < XSIXEL ? strlen(p->fields[index].value) : 0;
+    p->cursor = index < CONNECT ? strlen(p->fields[index].value) : 0;
     p->anchor = p->cursor;
 }
 
@@ -159,16 +164,15 @@ static bool layout(prompt *p)
     if (!SDL_SetRenderScale(p->renderer, scale, (float)pixel_height / h)) return false;
     p->width = SDL_clamp(w - 64.f, 300.f, 616.f);
     p->x = (w - p->width) / 2;
-    p->y = SDL_max(20.f, (h - 478.f) / 2);
+    p->y = SDL_max(20.f, (h - 438.f) / 2);
     float x = p->x, y = p->y + 90, width = p->width;
     p->controls[LOGO] = (SDL_FRect){w - 32 - ST_LOGO_SIZE, 12, ST_LOGO_SIZE, ST_LOGO_SIZE};
     p->controls[HOST] = (SDL_FRect){x, y, width, 36};
     p->controls[USER] = (SDL_FRect){x, y + 65, width - 106, 36};
     p->controls[PORT] = (SDL_FRect){x + width - 90, y + 65, 90, 36};
-    for (int i = IDENTITY; i <= COMMAND; ++i)
+    for (int i = IDENTITY; i <= MANAGER; ++i)
         p->controls[i] = (SDL_FRect){x, y + (i - 1) * 65, width, 36};
-    p->controls[XSIXEL] = (SDL_FRect){x, y + 305, 210, 26};
-    p->controls[CONNECT] = (SDL_FRect){x + width - 116, y + 351, 116, 40};
+    p->controls[CONNECT] = (SDL_FRect){x + width - 116, y + 311, 116, 40};
     return true;
 }
 
@@ -187,7 +191,7 @@ static bool draw_field(prompt *p, int index, SDL_FPoint mouse)
     SDL_Rect clip = {(int)(rect.x + inset), (int)(rect.y + 2), (int)(rect.w - 2 * inset), (int)(rect.h - 4)};
     if (!SDL_SetRenderClipRect(p->renderer, &clip)) return false;
     bool ok = true;
-    /* Render a bounded span so a pasted command cannot exceed a GPU texture's width. */
+    /* Render a bounded span so a pasted value cannot exceed a GPU texture's width. */
     int columns = (int)(clip.w / SDL_max(1.f, text_width(p, "M", 1))) + 2;
     size_t first = focused ? p->cursor : 0;
     for (int i = 0; i < columns && first; ++i) first = adjacent(f->value, first, false);
@@ -233,23 +237,8 @@ static bool render(prompt *p)
         SDL_FRect ring = {logo.x - 2, logo.y - 2, logo.w + 4, logo.h + 4};
         if (!color(p->renderer, accent) || !SDL_RenderRect(p->renderer, &ring)) return false;
     }
-    if (p->form->xsixel)
-        p->fields[COMMAND] = (field){"Window manager", "wmaker (Window Maker)",
-                                     p->form->window_manager, sizeof(p->form->window_manager)};
-    else
-        p->fields[COMMAND] = (field){"Command (optional)", "Leave empty for an interactive shell",
-                                     p->form->command, sizeof(p->form->command)};
-    for (int i = 0; i < XSIXEL; ++i)
+    for (int i = 0; i < CONNECT; ++i)
         if (!draw_field(p, i, mouse)) return false;
-    if (p->form->xsixel_available) {
-        SDL_FRect option = p->controls[XSIXEL];
-        SDL_FRect check = {option.x, option.y + 4, 17, 17};
-        SDL_Color edge = p->focus == XSIXEL || SDL_PointInRectFloat(&mouse, &option) ? accent : border;
-        if (!box(p->renderer, check, p->form->xsixel ? accent : field_bg, edge) ||
-            (p->form->xsixel && !text(p, p->label, "x", background, check.x + 5, check.y, 0)) ||
-            !text(p, p->label, "Start an Xsixel X11 session", ink, option.x + 26, option.y + 5, 0))
-            return false;
-    }
     SDL_FRect button = p->controls[CONNECT];
     if (p->focus == CONNECT) {
         SDL_FRect ring = {button.x - 3, button.y - 3, button.w + 6, button.h + 6};
@@ -347,10 +336,11 @@ int st_connect_prompt(st_connect_form *form, const char *font, const char *messa
         {"User", "SSH username", form->user, sizeof(form->user)},
         {"Port", "22", form->port, sizeof(form->port)},
         {"Private key", "Path to your SSH private key", form->identity, sizeof(form->identity)},
-        {"Known hosts", "Path to your known_hosts file", form->known_hosts, sizeof(form->known_hosts)}
-    }, .form = form, .message = message, .error = error};
+        {"Known hosts", "Path to your known_hosts file", form->known_hosts, sizeof(form->known_hosts)},
+        {"Window manager", "wmaker (Window Maker)", form->window_manager, sizeof(form->window_manager)}
+    }, .message = message, .error = error};
     int result = -1;
-    p.window = SDL_CreateWindow("sixel-desktop | Connect", FORM_WIDTH, FORM_HEIGHT,
+    p.window = SDL_CreateWindow("ssh-desktop", FORM_WIDTH, FORM_HEIGHT,
                                 SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
     if (!p.window || !SDL_SetWindowMinimumSize(p.window, MIN_WIDTH, MIN_HEIGHT)) goto cleanup;
     p.renderer = SDL_CreateRenderer(p.window, NULL);
@@ -381,27 +371,21 @@ int st_connect_prompt(st_connect_form *form, const char *font, const char *messa
             if (key.key == SDLK_TAB) {
                 int direction = key.mod & SDL_KMOD_SHIFT ? LOGO : 1;
                 int next = (p.focus + direction) % (LOGO + 1);
-                if (next == XSIXEL && !form->xsixel_available)
-                    next = (next + direction) % (LOGO + 1);
                 focus(&p, next);
             } else if (p.focus == LOGO && (key.key == SDLK_RETURN || key.key == SDLK_KP_ENTER || key.key == SDLK_SPACE)) {
                 open_logo = !key.repeat;
-            } else if (p.focus == XSIXEL && key.key == SDLK_SPACE) {
-                if (!key.repeat) form->xsixel = !form->xsixel;
             } else if (key.key == SDLK_RETURN || key.key == SDLK_KP_ENTER) submit = !key.repeat;
             else if (key.key == SDLK_ESCAPE) {
                 result = 0;
                 break;
-            } else if (p.focus < XSIXEL) edit_key(&p, key);
-        } else if (event.type == SDL_EVENT_TEXT_INPUT && event.text.windowID == id && p.focus < XSIXEL) {
+            } else if (p.focus < CONNECT) edit_key(&p, key);
+        } else if (event.type == SDL_EVENT_TEXT_INPUT && event.text.windowID == id && p.focus < CONNECT) {
             replace(&p, event.text.text);
         } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.windowID == id && event.button.button == SDL_BUTTON_LEFT) {
             SDL_FPoint click = {event.button.x, event.button.y};
             for (int i = 0; i <= LOGO; ++i) {
-                if (i == XSIXEL && !form->xsixel_available) continue;
                 if (!SDL_PointInRectFloat(&click, &p.controls[i])) continue;
                 focus(&p, i);
-                if (i == XSIXEL) form->xsixel = !form->xsixel;
                 p.pressed = i;
                 break;
             }

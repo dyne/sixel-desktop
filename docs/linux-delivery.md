@@ -1,24 +1,23 @@
 # Static Linux releases
 
 Download the Linux x86-64 archive and `SHA256SUMS.txt` from the same release on the
-[GitHub releases](https://github.com/dyne/sixel-desktop/releases).
+[GitHub releases](https://github.com/dyne/ssh-desktop/releases).
 
 ```sh
 sha256sum --ignore-missing --check SHA256SUMS.txt
-tar -xzf sixel-desktop-linux-x86_64.tar.gz
-./sixel-desktop/bin/sixel-desktop --version
-./sixel-desktop/bin/sixel-desktop --replay /absolute/path/to/host.bin
-./sixel-desktop/bin/sixel-desktop user@host \
+tar -xzf ssh-desktop-linux-x86_64.tar.gz
+./ssh-desktop/bin/ssh-desktop --version
+./ssh-desktop/bin/ssh-desktop --replay /absolute/path/to/host.bin
+./ssh-desktop/bin/ssh-desktop user@host \
   --identity /absolute/path/to/id_ed25519 \
   --known-hosts /absolute/path/to/known_hosts
 ```
 
 Keep `bin/` and `share/` together so the client can find its font and X11 locale data.
 The ELF is fully static and opens its window on X11 or XWayland. Your local Linux session must provide one of these displays. For SSH enrollment and the
-remote examples, see the [project documentation](https://github.com/dyne/sixel-desktop#readme).
+remote examples, see the [project documentation](https://github.com/dyne/ssh-desktop#readme).
 
-Use `--xsixel` with the SSH command above to start a managed desktop. The
-Linux client embeds all six host binaries. [SSH setup](ssh.md#embedded-xsixel)
+The SSH command starts a managed desktop. The Linux client embeds all six host binaries. [SSH setup](ssh.md#embedded-xsixel)
 
 ## Build and version the release
 

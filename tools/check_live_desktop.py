@@ -111,7 +111,7 @@ ForceCommand /usr/bin/python3 {Path(__file__).with_name('desktop_session.py').re
         # connection's own map before opening the next independent server.
         connection.display.extension_major_opcodes=dict(connection.display.extension_major_opcodes)
         env = dict(os.environ, DISPLAY=display_name, SDL_VIDEODRIVER='x11', SDL_VIDEO_X11_SCALING_FACTOR='1.0', XDG_CONFIG_HOME=str(out / 'config'), XDG_CACHE_HOME=str(out / 'cache'))
-        command = [str(args.client.resolve()), getpass.getuser() + '@127.0.0.1', '--identity', str(private / 'identity'), '--known-hosts', str(private / 'known_hosts'), '--port', str(port), '--compress', '--size', '840x624', '--record-host', str(out / 'host.bin'), '--replies', str(out / 'terminal.bin'), '--session-report', str(out / 'client-report.json')]
+        command = [str(args.client.resolve()), getpass.getuser() + '@127.0.0.1', '--command', 'sh', '--identity', str(private / 'identity'), '--known-hosts', str(private / 'known_hosts'), '--port', str(port), '--compress', '--size', '840x624', '--record-host', str(out / 'host.bin'), '--replies', str(out / 'terminal.bin'), '--session-report', str(out / 'client-report.json')]
         with (out / 'client.log').open('wb') as log:client = subprocess.Popen(command, env=env, stdout=log, stderr=log)
         processes.append(client)
         window = wait(lambda: next(iter(terminal_windows(connection)), None), client, 'SDL client')

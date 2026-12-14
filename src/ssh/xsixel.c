@@ -16,7 +16,7 @@
 
 #include "xsixel-payloads.h"
 
-#define DIRECTORY_PREFIX "/tmp/sixel-desktop."
+#define DIRECTORY_PREFIX "/tmp/ssh-desktop."
 #define DIRECTORY_TEMPLATE DIRECTORY_PREFIX "XXXXXXXXXX"
 #define UPLOAD_SUFFIX "/upload/Xsixel"
 

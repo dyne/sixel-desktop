@@ -43,7 +43,7 @@ def named_window(connection, title, *earlier):
 
 
 def painted_form(connection, *earlier):
-    window = named_window(connection, 'sixel-desktop | Connect', *earlier)
+    window = named_window(connection, 'ssh-desktop', *earlier)
     try:
         if window and native_rgb(window, 1, 1, connection) == bytes((17, 22, 27)):
             return window
@@ -195,7 +195,7 @@ def main():
 
             form = wait(lambda: painted_form(connection), app, 'connection form')
             capture(connection, app, form, evidence / 'connection-form.png')
-            form.configure(width=550, height=516)
+            form.configure(width=550, height=476)
             connection.sync()
             wait(lambda: form.get_geometry().width == 550, app, 'minimum-width form')
             capture(connection, app, form, evidence / 'connection-form-compact.png')
@@ -206,9 +206,8 @@ def main():
             geometry = form.get_geometry()
             wait(lambda: bytes((255, 170, 155)) in native_rgb(form, geometry.width, geometry.height, connection),
                  app, 'required-field validation')
-            marker = root / 'executed'
             for value in ('127.0.0.1', getpass.getuser(), str(port), '~/.ssh/id_ed25519', '~/.ssh/known_hosts',
-                          f"printf 'GUI OUTPUT'; touch {shlex.quote(str(marker))}; exit 7"):
+                          'missing-window-manager'):
                 fill(connection, value)
             press(connection, 'Return')
             connection.sync()
@@ -216,22 +215,18 @@ def main():
             rejected = wait(lambda: painted_form(connection, form.id), app, 'host-key rejection', timeout=20)
             rejected.set_input_focus(X.RevertToParent, X.CurrentTime)
             capture(connection, app, rejected, evidence / 'connection-refused.png')
-            assert not marker.exists()
             assert 'Accepted publickey' not in sshd_log.read_text()
 
             enroll('host')
             log_offset = sshd_log.stat().st_size
             click_connect(connection, rejected)
-            result = wait(lambda: named_window(connection, 'Command finished with exit status 7.'), app, 'remote command outcome')
-            assert marker.is_file()
+            returned = wait(lambda: painted_form(connection, form.id, rejected.id), app,
+                            'return to form after desktop setup error', timeout=20)
+            assert 'Accepted publickey' in sshd_log.read_text()
             negotiation = sshd_log.read_bytes()[log_offset:]
             for direction in (b'client->server', b'server->client'):
                 assert re.search(rb'kex: ' + direction + rb' cipher: .* compression: zlib@openssh\.com\b',
                                  negotiation), f'GUI did not negotiate compression for {direction.decode()}'
-            capture(connection, app, result, evidence / 'command-output.png')
-            close(connection, result)
-
-            returned = wait(lambda: painted_form(connection, form.id, rejected.id, result.id), app, 'return to connection form')
             capture(connection, app, returned, evidence / 'connection-returned.png')
             assert app.poll() is None
             close(connection, returned)

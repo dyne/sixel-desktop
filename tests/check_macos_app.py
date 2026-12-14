@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Exercise the relocated desktop executable, its font, and its SSH socket."""
 from pathlib import Path
+import os
 import socket
 import subprocess
 import sys
@@ -30,9 +31,8 @@ def main():
             listener.bind(("127.0.0.1", 0))
             listener.listen(1)
             listener.settimeout(15)
-            args = [client, "test@127.0.0.1", "--port", str(listener.getsockname()[1]),
-                    "--identity", root / "unused", "--known-hosts", root / "unused"]
-            with subprocess.Popen(args, cwd=root) as app:
+            args = [client, "127.0.0.1", "--port", str(listener.getsockname()[1])]
+            with subprocess.Popen(args, cwd=root, env={**os.environ, "HOME": str(root)}) as app:
                 try:
                     peer, _ = listener.accept()
                     with peer:

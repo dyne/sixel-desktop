@@ -169,7 +169,7 @@ if [[ $# == 3 ]]; then
     package="$work/package"
     mkdir -p -- "$package/licenses"
     cp -- "$work/Xsixel" "$package/"
-    cp -- "$source_root/LICENSE" "$package/licenses/sixel-desktop.txt"
+    cp -- "$source_root/LICENSE" "$package/licenses/ssh-desktop.txt"
     cp -- "$source_root/COPYING" "$package/licenses/COPYING"
     for source in "$xserver" "$work"/xorgproto-* "$work"/libXau-* "$work"/libXdmcp-* \
                   "$work"/xtrans-* "$work"/xcb-proto-* "$work"/libxcb-* "$work"/libX11-* \

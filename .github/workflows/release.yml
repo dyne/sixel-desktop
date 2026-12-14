@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sixel-desktop-${{ github.workflow }}-${{ github.ref }}
+  group: ssh-desktop-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -272,7 +272,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-linux-${{ matrix.arch }}
-          path: ${{ runner.temp }}/release/sixel-desktop-linux-${{ matrix.arch }}.tar.gz
+          path: ${{ runner.temp }}/release/ssh-desktop-linux-${{ matrix.arch }}.tar.gz
           if-no-files-found: error
           compression-level: 0
 
@@ -309,7 +309,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-${{ matrix.os }}-amd64
-          path: sixel-desktop-${{ matrix.os }}-amd64.tar.gz
+          path: ssh-desktop-${{ matrix.os }}-amd64.tar.gz
           if-no-files-found: error
           compression-level: 0
 
@@ -368,30 +368,30 @@ jobs:
         run: |
           stage="$RUNNER_TEMP/Mac app"
           cmake --install build-macos --prefix "$stage"
-          app="$stage/sixel-desktop.app"
+          app="$stage/ssh-desktop.app"
           resources="$app/Contents/Resources"
           for notice in build-macos/vcpkg_installed/"$TRIPLET"/share/*/copyright; do
             port=$(basename "$(dirname "$notice")")
             cp "$notice" "$resources/licenses/$port.txt"
           done
           codesign --force --sign - "$app"
-          archive="$RUNNER_TEMP/sixel-desktop-macos-$ARCH.zip"
+          archive="$RUNNER_TEMP/ssh-desktop-macos-$ARCH.zip"
           ditto -c -k --keepParent "$app" "$archive"
           ditto -x -k "$archive" "$RUNNER_TEMP/relocated"
-          app="$RUNNER_TEMP/relocated/sixel-desktop.app"
-          client="$app/Contents/MacOS/sixel-desktop"
+          app="$RUNNER_TEMP/relocated/ssh-desktop.app"
+          client="$app/Contents/MacOS/ssh-desktop"
           codesign --verify --strict "$app"
           plutil -lint "$app/Contents/Info.plist"
           lipo "$client" -verify_arch "$ARCH"
           otool -L "$client" | tail -n +2 | awk '$1 !~ /^\/(System\/Library|usr\/lib)\// { print; exit 1 }'
           cmp assets/fonts/DejaVuSansMono.ttf "$app/Contents/Resources/fonts/DejaVuSansMono.ttf"
-          test "$("$client" --version)" = "sixel-desktop $VERSION"
+          test "$("$client" --version)" = "ssh-desktop $VERSION"
           diff -u <(printf '%s\n' x86_64 aarch64 armhf riscv64 openbsd-amd64 freebsd-amd64) <("$client" --xsixel-architectures)
           SDL_VIDEO_DRIVER=cocoa python3 tests/check_macos_app.py "$client"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-macos-${{ matrix.arch }}
-          path: ${{ runner.temp }}/sixel-desktop-macos-${{ matrix.arch }}.zip
+          path: ${{ runner.temp }}/ssh-desktop-macos-${{ matrix.arch }}.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -459,14 +459,14 @@ jobs:
           $stage = Join-Path $env:RUNNER_TEMP 'setup-fixture-stage'
           $output = Join-Path $env:RUNNER_TEMP 'setup-fixture'
           $bin = (New-Item -ItemType Directory -Path (Join-Path $stage bin)).FullName
-          $fonts = (New-Item -ItemType Directory -Path (Join-Path $stage 'share/sixel-desktop/fonts')).FullName
+          $fonts = (New-Item -ItemType Directory -Path (Join-Path $stage 'share/ssh-desktop/fonts')).FullName
           $fixture = Join-Path $env:WINDIR 'System32/where.exe'
-          Copy-Item -LiteralPath $fixture -Destination (Join-Path $bin 'sixel-desktop.exe')
-          Copy-Item -LiteralPath $fixture -Destination (Join-Path $bin 'sixel-desktop-gui.exe')
+          Copy-Item -LiteralPath $fixture -Destination (Join-Path $bin 'ssh-desktop.exe')
+          Copy-Item -LiteralPath $fixture -Destination (Join-Path $bin 'ssh-desktop-gui.exe')
           Copy-Item -LiteralPath assets/fonts/DejaVuSansMono.ttf -Destination $fonts
           Copy-Item -LiteralPath LICENSE, COPYING -Destination $stage
           ./tools/windows/build-installer.ps1 -Version 0.0.1 -Stage $stage -OutputDirectory $output -Architecture ${{ matrix.arch }}
-          ./tests/check_windows_installer.ps1 -Installer (Join-Path $output 'sixel-desktop-windows-${{ matrix.arch }}-setup.exe') -Version 0.0.1 -Fixture
+          ./tests/check_windows_installer.ps1 -Installer (Join-Path $output 'ssh-desktop-windows-${{ matrix.arch }}-setup.exe') -Version 0.0.1 -Fixture
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: microsoft/vcpkg
@@ -535,7 +535,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $build = Join-Path $env:RUNNER_TEMP build
           cmake --build $build --config Release --target win-installer
-          $installer = Join-Path $build 'installer/sixel-desktop-windows-${{ matrix.arch }}-setup.exe'
+          $installer = Join-Path $build 'installer/ssh-desktop-windows-${{ matrix.arch }}-setup.exe'
           $receipt = Join-Path $build 'installer/windows-installer-${{ matrix.arch }}.json'
           ./tests/check_windows_installer.ps1 -Installer $installer -Version $env:VERSION -Receipt $receipt -Architecture ${{ matrix.arch }} -XsixelArchitectures x86_64,aarch64,armhf,riscv64,openbsd-amd64,freebsd-amd64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -548,7 +548,7 @@ jobs:
         with:
           name: release-windows-${{ matrix.arch }}
           path: |
-            ${{ runner.temp }}/build/installer/sixel-desktop-windows-${{ matrix.arch }}-setup.exe
+            ${{ runner.temp }}/build/installer/ssh-desktop-windows-${{ matrix.arch }}-setup.exe
             ${{ runner.temp }}/build/installer/windows-installer-${{ matrix.arch }}.json
           if-no-files-found: error
           compression-level: 0
@@ -577,12 +577,12 @@ jobs:
             printf 'A newer main revision will run the release workflow.\n'
             exit 0
           fi
-          assets=(sixel-desktop-linux-x86_64.tar.gz sixel-desktop-{openbsd,freebsd}-amd64.tar.gz sixel-desktop-windows-{x86_64,arm64}-setup.exe sixel-desktop-macos-{arm64,x86_64}.zip xsixel-linux-{x86_64,aarch64,armhf,riscv64}.tar.gz xsixel-{openbsd,freebsd}-amd64.tar.gz)
+          assets=(ssh-desktop-linux-x86_64.tar.gz ssh-desktop-{openbsd,freebsd}-amd64.tar.gz ssh-desktop-windows-{x86_64,arm64}-setup.exe ssh-desktop-macos-{arm64,x86_64}.zip xsixel-linux-{x86_64,aarch64,armhf,riscv64}.tar.gz xsixel-{openbsd,freebsd}-amd64.tar.gz)
           for asset in "${assets[@]}"; do
             test -s "$asset"
           done
           for arch in x86_64 arm64; do
-            windows="sixel-desktop-windows-$arch-setup.exe"
+            windows="ssh-desktop-windows-$arch-setup.exe"
             digest=$(sha256sum -- "$windows" | cut -d ' ' -f1)
             jq -e --arg arch "$arch" --arg filename "$windows" --arg digest "$digest" --arg version "${TAG#v}" --arg sha "$GITHUB_SHA" \
               '.asset == $filename and .sha256 == $digest and .version == $version and .commit == $sha

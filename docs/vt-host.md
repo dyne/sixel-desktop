@@ -1,6 +1,6 @@
 # Streaming VT host
 
-This is the terminal engine inside sixel-desktop. It turns bytes from SSH or
+This is the terminal engine inside ssh-desktop. It turns bytes from SSH or
 a recording into text and graphics, and sends keyboard and mouse input back
 to the remote application.
 
@@ -174,4 +174,4 @@ python3 tools/capture_vt_reference.py \
 
 The capture needs Python Xlib, Xvfb, the fixed 6x13 font and the existing pinned
 xterm build. The normal CTest suite only needs Python 3 and the C toolchain;
-the optional `SIXEL_DESKTOP_TESTS` matrix additionally launches native X11.
+the optional `SSH_DESKTOP_TESTS` matrix additionally launches native X11.

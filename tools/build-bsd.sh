@@ -33,16 +33,16 @@ cmake --build "$work/build" --parallel 3
 ctest --test-dir "$work/build" --output-on-failure --no-tests=error
 cmake --install "$work/build" --strip --prefix "$work/stage"
 if [ "$platform" = openbsd ]; then
-    cp "$work/$ttf/LICENSE.txt" "$work/stage/share/sixel-desktop/licenses/SDL3_ttf.txt"
+    cp "$work/$ttf/LICENSE.txt" "$work/stage/share/ssh-desktop/licenses/SDL3_ttf.txt"
 fi
 
-archive="sixel-desktop-$platform-amd64.tar.gz"
+archive="ssh-desktop-$platform-amd64.tar.gz"
 tar -czf "$archive" -C "$work/stage" bin share
 mkdir "$work/relocated"
 tar -xzf "$archive" -C "$work/relocated"
-client="$work/relocated/bin/sixel-desktop"
-test "$("$client" --version)" = "sixel-desktop $version"
+client="$work/relocated/bin/ssh-desktop"
+test "$("$client" --version)" = "ssh-desktop $version"
 "$client" --xsixel-architectures > "$work/architectures"
 printf '%s\n' x86_64 aarch64 armhf riscv64 openbsd-amd64 freebsd-amd64 | diff -u - "$work/architectures"
-cmp assets/fonts/DejaVuSansMono.ttf "$work/relocated/share/sixel-desktop/fonts/DejaVuSansMono.ttf"
+cmp assets/fonts/DejaVuSansMono.ttf "$work/relocated/share/ssh-desktop/fonts/DejaVuSansMono.ttf"
 python3 tests/check_bsd_session.py "$client" "$work/build/xsixel-inputs/$platform-amd64/Xsixel"

@@ -154,13 +154,13 @@ fi
 cmake -S "$source_root" -B "$work/client" "${cmake_sdk[@]}" \
     -DSIXEL_STATIC_LINUX=ON "-DSIXEL_BUILD_VERSION=$version" \
     "-DSIXEL_XSIXEL_ARCHIVE_DIR=${SIXEL_XSIXEL_ARCHIVE_DIR:-}" "-Dzstd_DIR=$zstd_prefix/lib/cmake/zstd" \
-    "-DSIXEL_SSH_TESTS=${SIXEL_TEST_XSIXEL:-OFF}" "-DBUILD_TESTING=$build_tests" "-DSIXEL_DESKTOP_TESTS=$desktop_tests"
+    "-DSIXEL_SSH_TESTS=${SIXEL_TEST_XSIXEL:-OFF}" "-DBUILD_TESTING=$build_tests" "-DSSH_DESKTOP_TESTS=$desktop_tests"
 cmake --build "$work/client" --parallel "$jobs"
 
-stage="$work/sixel-desktop"
+stage="$work/ssh-desktop"
 cmake --install "$work/client" --prefix "$stage"
-cp -R -- "$sdk_prefix/share/X11/locale/." "$stage/share/sixel-desktop/x11-locale/"
-binary="$stage/bin/sixel-desktop"
+cp -R -- "$sdk_prefix/share/X11/locale/." "$stage/share/ssh-desktop/x11-locale/"
+binary="$stage/bin/ssh-desktop"
 readelf -h "$binary" > "$work/elf-header.txt"
 grep -F "$machine" "$work/elf-header.txt"
 if [[ $arch == armhf ]]; then
@@ -175,7 +175,7 @@ fi
 if [[ $arch == x86_64 ]]; then
     ctest --test-dir "$work/client" --output-on-failure --no-tests=error -E '^(ssh-integration|ssh-gui)$'
     diff -u <(printf '%s\n' x86_64 aarch64 armhf riscv64 openbsd-amd64 freebsd-amd64) <("$binary" --xsixel-architectures)
-    test "$("$binary" --version)" = "sixel-desktop $version"
+    test "$("$binary" --version)" = "ssh-desktop $version"
 else
     case "$arch" in
         aarch64) emulator=qemu-aarch64 ;;
@@ -183,12 +183,12 @@ else
         riscv64) emulator=qemu-riscv64 ;;
     esac
     if command -v "$emulator" >/dev/null; then
-        test "$("$emulator" "$binary" --version)" = "sixel-desktop $version"
+        test "$("$emulator" "$binary" --version)" = "ssh-desktop $version"
     fi
 fi
 
-mkdir -p -- "$stage/share/sixel-desktop/notices"
-notices="$stage/share/sixel-desktop/notices"
+mkdir -p -- "$stage/share/ssh-desktop/notices"
+notices="$stage/share/ssh-desktop/notices"
 cp -- "$work/sources/$zstd_name/LICENSE" "$notices/zstd.txt"
 cp -- "$source_root/LICENSE" "$source_root/COPYING" "$source_root/docs/decoder-provenance.md" "$notices/"
 cp -R -- "$work/notices/"* "$notices/"
@@ -206,4 +206,4 @@ while read -r digest url name member destination; do
 done < "$source_root/tools/static-notices.txt"
 cp -- "$source_root/README.md" "$source_root/LICENSE" "$source_root/COPYING" "$source_root/docs/linux-delivery.md" "$stage/"
 cp -R -- "$source_root/docs" "$stage/"
-tar -czf "$output/sixel-desktop-linux-$arch.tar.gz" -C "$work" sixel-desktop
+tar -czf "$output/ssh-desktop-linux-$arch.tar.gz" -C "$work" ssh-desktop

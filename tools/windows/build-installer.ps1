@@ -46,22 +46,22 @@ try {
         }
     }
     $Stage = (Resolve-Path -LiteralPath $Stage).Path
-    foreach ($required in 'bin/sixel-desktop.exe', 'bin/sixel-desktop-gui.exe',
-                          'share/sixel-desktop/fonts/DejaVuSansMono.ttf', 'LICENSE', 'COPYING') {
+    foreach ($required in 'bin/ssh-desktop.exe', 'bin/ssh-desktop-gui.exe',
+                          'share/ssh-desktop/fonts/DejaVuSansMono.ttf', 'LICENSE', 'COPYING') {
         if (-not (Test-Path -LiteralPath (Join-Path $Stage $required) -PathType Leaf)) {
             throw "Required installer input is missing: $required"
         }
     }
 
     if (-not $Architecture) {
-        $Architecture = & (Join-Path $PSScriptRoot 'pe-architecture.ps1') (Join-Path $Stage 'bin/sixel-desktop.exe')
+        $Architecture = & (Join-Path $PSScriptRoot 'pe-architecture.ps1') (Join-Path $Stage 'bin/ssh-desktop.exe')
     }
     $innoArch = if ($Architecture -eq 'arm64') { 'arm64' } else { 'x64compatible' }
     & $Python -B (Join-Path $PSScriptRoot 'product_metadata.py') inno `
         --product (Join-Path $PSScriptRoot product.json) --version $Version --output $include.FullName
     & $Compiler "/O$output" "/DProductInclude=$($include.FullName)" "/DMyAppVersion=$Version" `
         "/DStageDir=$Stage" "/DInnoArch=$innoArch" "/DAssetArch=$Architecture" (Join-Path $PSScriptRoot installer.iss)
-    $asset = Join-Path $output "sixel-desktop-windows-$Architecture-setup.exe"
+    $asset = Join-Path $output "ssh-desktop-windows-$Architecture-setup.exe"
     if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) { throw "ISCC did not produce $asset" }
 } finally {
     Remove-Item -LiteralPath $include.FullName -ErrorAction SilentlyContinue

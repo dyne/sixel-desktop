@@ -22,7 +22,7 @@ exec 2>"$dir/stderr"
 : >"$dir/log-started"
 # Keep this session's inode even if another connection updates the installed copy.
 ln -- "$dir/upload/Xsixel" "$dir/upload/session-Xsixel"
-mv -f -- "$dir/upload/Xsixel" "${HOME:?}/.local/lib/sixel-desktop/"
+mv -f -- "$dir/upload/Xsixel" "${HOME:?}/.local/lib/ssh-desktop/"
 
 export XAUTHORITY="$dir/authority"
 : >"$XAUTHORITY"

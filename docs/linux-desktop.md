@@ -1,4 +1,4 @@
-# Build sixel-desktop on Linux
+# Build ssh-desktop on Linux
 
 Build with a C11 compiler, CMake >= 3.20, Python 3, SDL3 >= 3.2 and SDL3_ttf >= 3.2, zlib, libssh2 and Zstd development files, and the `zstd` command.
 
@@ -6,7 +6,7 @@ Build with a C11 compiler, CMake >= 3.20, Python 3, SDL3 >= 3.2 and SDL3_ttf >= 
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
-./build/sixel-desktop --replay tests/fixtures/producers/still-caption/host.bin
+./build/ssh-desktop --replay tests/fixtures/producers/still-caption/host.bin
 ```
 
 Omit the launcher flag if ccache is unavailable. `--size 1280x720` requests a
@@ -24,11 +24,10 @@ run the client with `--xsixel-architectures`.
 ```sh
 cmake -S . -B build -DSIXEL_XSIXEL_ARCHIVE_DIR=/absolute/path/to/archives
 cmake --build build
-./build/sixel-desktop --xsixel-architectures
+./build/ssh-desktop --xsixel-architectures
 ```
 
-Select **Start an Xsixel X11 session** in the connection form to launch the
-matching server on the remote host. [SSH setup](ssh.md#embedded-xsixel)
+Click **Connect** or run `ssh-desktop user@host` to launch the matching server on the remote host. [SSH setup](ssh.md#embedded-xsixel)
 
 ## Fonts and installation
 
@@ -42,7 +41,7 @@ missing from this font display its missing-glyph box. Complete font fallback
 and complex emoji shaping are outside the supported subset.
 
 `cmake --install build --prefix /desired/prefix` installs the executable and
-font/notice under `share/sixel-desktop/fonts`. The executable first looks there
+font/notice under `share/ssh-desktop/fonts`. The executable first looks there
 relative to its own `bin/` directory, then uses the source font for build-tree
 runs. `--font` remains available. Runtime dependencies must also be present:
 SDL3, SDL3_ttf, FreeType, HarfBuzz and their platform/system dependencies. This
@@ -56,7 +55,7 @@ and extract them with `dpkg-deb -x PACKAGE /absolute/sdk`. Configure with
 `-DCMAKE_PREFIX_PATH=/absolute/sdk/usr`. Supply extracted runtime library paths
 with `LD_LIBRARY_PATH=/absolute/sdk/usr/lib/x86_64-linux-gnu` if needed. This
 does not install packages globally. Preserve package versions and hashes with
-test evidence. For a headless build use `-DSIXEL_DESKTOP=OFF`; it requires only
+test evidence. For a headless build use `-DSSH_DESKTOP=OFF`; it requires only
 the C toolchain, CMake and Python 3 for tests.
 
 ## Framebuffer and event handling
@@ -100,7 +99,7 @@ Failures from SDL's geometry, rendering or font APIs still report errors.
 The optional matrix requires Xvfb and Python Xlib:
 
 ```sh
-cmake -S . -B build -DSIXEL_DESKTOP_TESTS=ON
+cmake -S . -B build -DSSH_DESKTOP_TESTS=ON
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
@@ -109,7 +108,7 @@ Alternatively run the native matrix explicitly:
 
 ```sh
 python3 tests/check_sdl.py build/sixel-sdl-scenario tests/fixtures \
-  /absolute/evidence assets/fonts/DejaVuSansMono.ttf --client build/sixel-desktop
+  /absolute/evidence assets/fonts/DejaVuSansMono.ttf --client build/ssh-desktop
 ```
 
 When Python Xlib is extracted locally, set `PYTHONPATH` to its dist-packages
