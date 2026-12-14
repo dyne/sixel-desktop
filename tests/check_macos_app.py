@@ -15,9 +15,14 @@ def main():
     client = Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
+        # Exercise the documented PATH entry after moving the .app bundle.
+        bindir = root / "bin"
+        bindir.mkdir()
+        (bindir / "ssh-desktop").symlink_to(client)
+        env = {**os.environ, "PATH": str(bindir) + os.pathsep + os.environ["PATH"], "HOME": str(root)}
         replay, replies = root / "host.bin", root / "replies.bin"
         replay.write_bytes(b"Retina\x1b[6n")
-        with subprocess.Popen([client, "--replay", replay, "--replies", replies], cwd=root) as app:
+        with subprocess.Popen(["ssh-desktop", "--replay", replay, "--replies", replies], cwd=root, env=env) as app:
             try:
                 deadline = time.monotonic() + 15
                 while not (replies.exists() and b"\x1b[1;7R" in replies.read_bytes()):
@@ -31,8 +36,8 @@ def main():
             listener.bind(("127.0.0.1", 0))
             listener.listen(1)
             listener.settimeout(15)
-            args = [client, "127.0.0.1", "--port", str(listener.getsockname()[1])]
-            with subprocess.Popen(args, cwd=root, env={**os.environ, "HOME": str(root)}) as app:
+            args = ["ssh-desktop", "127.0.0.1", "--port", str(listener.getsockname()[1])]
+            with subprocess.Popen(args, cwd=root, env=env) as app:
                 try:
                     peer, _ = listener.accept()
                     with peer:

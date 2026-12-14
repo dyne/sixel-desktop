@@ -530,8 +530,6 @@ def main(workload=None):
             fill(local, 'wmaker-test')
             press(local, 'Return')
             local.sync()
-            gui_terminal = wait(lambda: named_window(local, 'ssh-desktop', form.id),
-                                gui, 'GUI Xsixel session')
             gui_directory = wait(uploaded_directory, gui, 'GUI SCP command')
             assert gui_directory != directory
             gui_display = gui_directory / 'display'
@@ -543,6 +541,8 @@ def main(workload=None):
             gui_staging = (gui_directory / 'upload').resolve()
             assert installed.stat().st_ino != original_inode, 'Second upload did not replace the first'
             assert (gui_staging / 'session-Xsixel').samefile(installed)
+            gui_terminal = wait(lambda: named_window(local, 'ssh-desktop', form.id),
+                                gui, 'GUI Xsixel session')
             close(local, gui_terminal)
             returned = wait(lambda: painted_form(local, form.id, gui_terminal.id), gui, 'return to connection form')
             wait(lambda: not gui_directory.exists(), gui, 'remote cleanup after closing the terminal')
