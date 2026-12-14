@@ -62,6 +62,9 @@ def server_config(root, port, remote_home, privileged):
         f'exec {shlex.quote(str(wmaker))} --dont-restore --no-autolaunch --static\n')
     (tools / 'uname').write_text(
         '#!/bin/sh\n'
+        f'if [ "$1" = -s ] && [ -f {shlex.quote(str(root / "system"))} ]; then\n'
+        f'  exec cat {shlex.quote(str(root / "system"))}\n'
+        'fi\n'
         f'if [ "$1" = -m ] && [ -f {shlex.quote(str(root / "machine"))} ]; then\n'
         f'  exec cat {shlex.quote(str(root / "machine"))}\n'
         'fi\nexec /usr/bin/uname "$@"\n')
@@ -105,7 +108,7 @@ def server_config(root, port, remote_home, privileged):
 
 def main(workload=None):
     client, payload, evidence = [Path(arg).resolve() for arg in sys.argv[1:4]]
-    alternate = Path(sys.argv[4]).resolve() if len(sys.argv) > 4 else None
+    alternates = dict(arg.split('=', 1) for arg in sys.argv[4:])
     evidence.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='xsixel-', dir=evidence) as temp:
         root = Path(temp)
@@ -564,14 +567,20 @@ def main(workload=None):
             (root / 'machine').write_text('loongarch64\n')
             state = commands.stat().st_size
             missing = subprocess.run(command, env=env, capture_output=True, timeout=10)
-            assert missing.returncode and b'Xsixel requires a supported Linux SSH host' in missing.stderr
+            assert missing.returncode and b'Unsupported SSH host OS or CPU' in missing.stderr
             assert not re.search(rb'^command: scp ', commands.read_bytes()[state:], re.MULTILINE)
 
-            if alternate:
-                (root / 'machine').write_text('aarch64\n')
-                (root / 'capture-upload').touch()
+            hosts = {'x86_64': ('Linux', 'x86_64'), 'aarch64': ('Linux', 'aarch64'),
+                     'armhf': ('Linux', 'armv7l'), 'riscv64': ('Linux', 'riscv64'),
+                     'openbsd-amd64': ('OpenBSD', 'amd64'), 'freebsd-amd64': ('FreeBSD', 'amd64')}
+            (root / 'capture-upload').touch()
+            for target, alternate in alternates.items():
+                system, machine = hosts[target]
+                (root / 'system').write_text(system + '\n')
+                (root / 'machine').write_text(machine + '\n')
+                (root / 'uploaded').unlink(missing_ok=True)
                 selected = subprocess.run(command, env=env, capture_output=True, timeout=15)
-                assert selected.returncode and (root / 'uploaded').read_bytes() == alternate.read_bytes()
+                assert selected.returncode and (root / 'uploaded').read_bytes() == Path(alternate).read_bytes(), target
                 assert installed.read_bytes() == expected
 
             print('Xsixel: verified payload selection, private X11, Window Maker, separate stderr, SIXEL input and cleanup')

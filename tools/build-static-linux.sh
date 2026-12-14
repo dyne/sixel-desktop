@@ -129,6 +129,20 @@ cmake -S "$ssh_source" -B "$work/libssh2" "${cmake_sdk[@]}" \
 cmake --build "$work/libssh2" --parallel "$jobs"
 cmake --install "$work/libssh2"
 
+zstd_name=zstd-1.5.7
+zstd_archive="$download_dir/$zstd_name.tar.gz"
+verify_download "$zstd_archive" 37d7284556b20954e56e1ca85b80226768902e2edabd3b649e9e72c0c9012ee3 \
+    https://codeload.github.com/facebook/zstd/tar.gz/refs/tags/v1.5.7
+if [[ ! -d $work/sources/$zstd_name ]]; then
+    tar -xf "$zstd_archive" -C "$work/sources"
+fi
+zstd_prefix="$work/xsixel-zstd"
+cmake -S "$work/sources/$zstd_name/build/cmake" -B "$work/xsixel-zstd-build" "${cmake_sdk[@]}" \
+    "-DCMAKE_INSTALL_PREFIX=$zstd_prefix" -DCMAKE_INSTALL_LIBDIR=lib \
+    -DZSTD_BUILD_SHARED=OFF -DZSTD_BUILD_PROGRAMS=OFF -DZSTD_BUILD_TESTS=OFF \
+    -DZSTD_MULTITHREAD_SUPPORT=OFF
+cmake --build "$work/xsixel-zstd-build" --target install --parallel "$jobs"
+
 desktop_tests=OFF
 build_tests=OFF
 if [[ $arch == x86_64 ]]; then
@@ -139,7 +153,8 @@ if [[ $arch == x86_64 && ${SIXEL_TEST_X11:-0} == 1 ]]; then
 fi
 cmake -S "$source_root" -B "$work/client" "${cmake_sdk[@]}" \
     -DSIXEL_STATIC_LINUX=ON "-DSIXEL_BUILD_VERSION=$version" \
-    "-DBUILD_TESTING=$build_tests" "-DSIXEL_DESKTOP_TESTS=$desktop_tests"
+    "-DSIXEL_XSIXEL_ARCHIVE_DIR=${SIXEL_XSIXEL_ARCHIVE_DIR:-}" "-Dzstd_DIR=$zstd_prefix/lib/cmake/zstd" \
+    "-DSIXEL_SSH_TESTS=${SIXEL_TEST_XSIXEL:-OFF}" "-DBUILD_TESTING=$build_tests" "-DSIXEL_DESKTOP_TESTS=$desktop_tests"
 cmake --build "$work/client" --parallel "$jobs"
 
 stage="$work/sixel-desktop"
@@ -158,7 +173,8 @@ if grep -Eq 'INTERP|\(NEEDED\)' "$work/elf-program.txt" "$work/elf-dynamic.txt";
     exit 1
 fi
 if [[ $arch == x86_64 ]]; then
-    ctest --test-dir "$work/client" --output-on-failure
+    ctest --test-dir "$work/client" --output-on-failure --no-tests=error -E '^(ssh-integration|ssh-gui)$'
+    diff -u <(printf '%s\n' x86_64 aarch64 armhf riscv64 openbsd-amd64 freebsd-amd64) <("$binary" --xsixel-architectures)
     test "$("$binary" --version)" = "sixel-desktop $version"
 else
     case "$arch" in
@@ -173,6 +189,7 @@ fi
 
 mkdir -p -- "$stage/share/sixel-desktop/notices"
 notices="$stage/share/sixel-desktop/notices"
+cp -- "$work/sources/$zstd_name/LICENSE" "$notices/zstd.txt"
 cp -- "$source_root/LICENSE" "$source_root/COPYING" "$source_root/docs/decoder-provenance.md" "$notices/"
 cp -R -- "$work/notices/"* "$notices/"
 for component in SDL3 SDL3_ttf freetype harfbuzz; do
@@ -190,32 +207,3 @@ done < "$source_root/tools/static-notices.txt"
 cp -- "$source_root/README.md" "$source_root/LICENSE" "$source_root/COPYING" "$source_root/docs/linux-delivery.md" "$stage/"
 cp -R -- "$source_root/docs" "$stage/"
 tar -czf "$output/sixel-desktop-linux-$arch.tar.gz" -C "$work" sixel-desktop
-
-if [[ $arch == x86_64 && ${SIXEL_TEST_XSIXEL:-0} == 1 ]]; then
-    xsixel_binaries=${SIXEL_XSIXEL_TEST_BINARIES:-}
-    if [[ -z $xsixel_binaries ]]; then
-        xsixel_binaries="$work/xsixel/Xsixel"
-        bash "$source_root/tools/build-xsixel.sh" "$CC" "$xsixel_binaries"
-    fi
-
-    zstd_name=zstd-1.5.7
-    zstd_archive="$download_dir/$zstd_name.tar.gz"
-    verify_download "$zstd_archive" 37d7284556b20954e56e1ca85b80226768902e2edabd3b649e9e72c0c9012ee3 \
-        https://codeload.github.com/facebook/zstd/tar.gz/refs/tags/v1.5.7
-    if [[ ! -d $work/sources/$zstd_name ]]; then
-        tar -xf "$zstd_archive" -C "$work/sources"
-    fi
-    zstd_prefix="$work/xsixel-zstd"
-    cmake -S "$work/sources/$zstd_name/build/cmake" -B "$work/xsixel-zstd-build" "${cmake_sdk[@]}" \
-        "-DCMAKE_INSTALL_PREFIX=$zstd_prefix" -DCMAKE_INSTALL_LIBDIR=lib \
-        -DZSTD_BUILD_SHARED=OFF -DZSTD_BUILD_PROGRAMS=OFF -DZSTD_BUILD_TESTS=OFF \
-        -DZSTD_MULTITHREAD_SUPPORT=OFF
-    cmake --build "$work/xsixel-zstd-build" --target install --parallel "$jobs"
-
-    cmake -S "$source_root" -B "$work/xsixel-integration" "${cmake_sdk[@]}" \
-        -DSIXEL_STATIC_LINUX=ON "-DSIXEL_BUILD_VERSION=$version" \
-        -DBUILD_TESTING=ON -DSIXEL_DESKTOP_TESTS=ON -DSIXEL_SSH_TESTS=ON \
-        "-DSIXEL_XSIXEL_BINARIES=$xsixel_binaries" "-Dzstd_DIR=$zstd_prefix/lib/cmake/zstd"
-    cmake --build "$work/xsixel-integration" --target sixel-desktop --parallel "$jobs"
-    ctest --test-dir "$work/xsixel-integration" --no-tests=error -R '^(ssh-connection-form|ssh-xsixel)$' --verbose
-fi

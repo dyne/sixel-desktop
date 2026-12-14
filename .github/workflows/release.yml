@@ -156,7 +156,7 @@ jobs:
         if: matrix.os == 'openbsd'
         with:
           release: '8.0'
-          prepare: pkg_add meson ninja curl
+          prepare: pkg_add meson ninja curl png
           run: sh tools/build-xsixel-bsd.sh
       - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
         if: matrix.os == 'freebsd'
@@ -173,7 +173,7 @@ jobs:
 
   linux:
     name: Static Linux (${{ matrix.arch }})
-    needs: [version, xsixel]
+    needs: [version, xsixel, xsixel-bsd]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -219,7 +219,6 @@ jobs:
           key: linux-sources-v1-${{ hashFiles('tools/static-sources.txt', 'tools/static-notices.txt', 'tools/xsixel-sources.txt', 'tools/build-static-linux.sh') }}
           restore-keys: linux-sources-v1-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: matrix.arch == 'x86_64'
         with:
           pattern: release-xsixel-*
           merge-multiple: true
@@ -258,14 +257,7 @@ jobs:
           export CC="$stable_sdk/gcc-musl/bin/${CC##*/}"
           export CXX="$stable_sdk/gcc-musl/bin/${CXX##*/}"
           export PATH="$stable_sdk/gcc-musl/bin:$PATH"
-          if [[ ${CC##*/} == x86_64-linux-musl-gcc ]]; then
-            payloads="$RUNNER_TEMP/xsixel-payloads"
-            for arch in x86_64 aarch64; do
-              mkdir -p "$payloads/$arch"
-              tar -xzf "$payloads/xsixel-linux-$arch.tar.gz" -C "$payloads/$arch"
-            done
-            export SIXEL_XSIXEL_TEST_BINARIES="$payloads/x86_64/Xsixel;$payloads/aarch64/Xsixel"
-          fi
+          export SIXEL_XSIXEL_ARCHIVE_DIR="$RUNNER_TEMP/xsixel-payloads"
           ccache --zero-stats
           bash tools/build-static-linux.sh "$RUNNER_TEMP/static" "$VERSION" "$RUNNER_TEMP/release"
           ccache --show-stats
@@ -275,9 +267,9 @@ jobs:
         with:
           name: xsixel-ssh-evidence
           path: |
-            ${{ runner.temp }}/static/xsixel-integration/xsixel-evidence/xsixel-confirmation.png
-            ${{ runner.temp }}/static/xsixel-integration/xsixel-evidence/*.log
-            ${{ runner.temp }}/static/xsixel-integration/Testing/Temporary/LastTest.log
+            ${{ runner.temp }}/static/client/xsixel-evidence/xsixel-confirmation.png
+            ${{ runner.temp }}/static/client/xsixel-evidence/*.log
+            ${{ runner.temp }}/static/client/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -288,7 +280,7 @@ jobs:
 
   bsd:
     name: Native ${{ matrix.os }} (amd64)
-    needs: [version, xsixel]
+    needs: [version, xsixel, xsixel-bsd]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -325,7 +317,7 @@ jobs:
 
   macos:
     name: Native macOS (${{ matrix.arch }})
-    needs: [version, xsixel]
+    needs: [version, xsixel, xsixel-bsd]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -367,15 +359,11 @@ jobs:
         run: |
           ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
           payloads="$RUNNER_TEMP/xsixel-payloads"
-          for cpu in x86_64 aarch64; do
-            mkdir -p "$payloads/$cpu"
-            tar -xzf "$payloads/xsixel-linux-$cpu.tar.gz" -C "$payloads/$cpu"
-          done
           cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$PWD/vcpkg/scripts/buildsystems/vcpkg.cmake" \
             -DVCPKG_TARGET_TRIPLET="$TRIPLET" -DVCPKG_MANIFEST_FEATURES=xsixel \
-            -DSIXEL_XSIXEL_BINARIES="$payloads/x86_64/Xsixel;$payloads/aarch64/Xsixel" \
-            -DSIXEL_XSIXEL_NOTICES="$payloads/x86_64/licenses" -DSIXEL_BUILD_VERSION="$VERSION"
+            -DSIXEL_XSIXEL_ARCHIVE_DIR="$payloads" \
+            -DSIXEL_BUILD_VERSION="$VERSION"
           cmake --build build-macos --parallel
           ctest --test-dir build-macos --output-on-failure --no-tests=error
       - name: Package and verify the installed app
@@ -400,7 +388,7 @@ jobs:
           otool -L "$client" | tail -n +2 | awk '$1 !~ /^\/(System\/Library|usr\/lib)\// { print; exit 1 }'
           cmp assets/fonts/DejaVuSansMono.ttf "$app/Contents/Resources/fonts/DejaVuSansMono.ttf"
           test "$("$client" --version)" = "sixel-desktop $VERSION"
-          diff -u <(printf '%s\n' x86_64 aarch64) <("$client" --xsixel-architectures)
+          diff -u <(printf '%s\n' x86_64 aarch64 armhf riscv64 openbsd-amd64 freebsd-amd64) <("$client" --xsixel-architectures)
           SDL_VIDEO_DRIVER=cocoa python3 tests/check_macos_app.py "$client"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -411,7 +399,7 @@ jobs:
 
   windows:
     name: Native Windows (x86_64)
-    needs: [version, xsixel]
+    needs: [version, xsixel, xsixel-bsd]
     runs-on: windows-2025
     timeout-minutes: 45
     env:
@@ -514,18 +502,12 @@ jobs:
           Enter-VsDevShell -VsInstallPath $visualStudio -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
           Get-Command cl.exe -ErrorAction Stop
           $payloadRoot = Join-Path $env:RUNNER_TEMP 'xsixel-payloads'
-          $payloads = foreach ($arch in 'x86_64', 'aarch64') {
-            $destination = (New-Item -ItemType Directory -Force -Path (Join-Path $payloadRoot $arch)).FullName
-            tar.exe -xzf (Join-Path $payloadRoot "xsixel-linux-$arch.tar.gz") -C $destination
-            (Get-Item -LiteralPath (Join-Path $destination Xsixel)).FullName
-          }
           cmake -S . -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl `
             "-DCMAKE_TOOLCHAIN_FILE=$PWD/vcpkg/scripts/buildsystems/vcpkg.cmake" `
             "-DVCPKG_OVERLAY_TRIPLETS=$PWD/tools/vcpkg-triplets" `
             "-DVCPKG_TARGET_TRIPLET=$env:VCPKG_TARGET_TRIPLET" `
             -DVCPKG_MANIFEST_FEATURES=xsixel `
-            "-DSIXEL_XSIXEL_BINARIES=$($payloads -join ';')" `
-            "-DSIXEL_XSIXEL_NOTICES=$(Join-Path $payloadRoot 'x86_64/licenses')" `
+            "-DSIXEL_XSIXEL_ARCHIVE_DIR=$payloadRoot" `
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
             "-DSIXEL_BUILD_VERSION=$env:VERSION"
           cmake --build $build --config Release --parallel
@@ -541,7 +523,7 @@ jobs:
           cmake --build $build --config Release --target win-installer
           $installer = Join-Path $build 'installer/sixel-desktop-windows-x86_64-setup.exe'
           $receipt = Join-Path $build 'installer/windows-installer.json'
-          ./tests/check_windows_installer.ps1 -Installer $installer -Version $env:VERSION -Receipt $receipt -XsixelArchitectures x86_64,aarch64
+          ./tests/check_windows_installer.ps1 -Installer $installer -Version $env:VERSION -Receipt $receipt -XsixelArchitectures x86_64,aarch64,armhf,riscv64,openbsd-amd64,freebsd-amd64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
@@ -582,7 +564,7 @@ jobs:
             exit 0
           fi
           windows=sixel-desktop-windows-x86_64-setup.exe
-          assets=(sixel-desktop-linux-x86_64.tar.gz sixel-desktop-{openbsd,freebsd}-amd64.tar.gz "$windows" sixel-desktop-macos-{arm64,x86_64}.zip xsixel-linux-x86_64.tar.gz xsixel-linux-aarch64.tar.gz)
+          assets=(sixel-desktop-linux-x86_64.tar.gz sixel-desktop-{openbsd,freebsd}-amd64.tar.gz "$windows" sixel-desktop-macos-{arm64,x86_64}.zip xsixel-linux-{x86_64,aarch64,armhf,riscv64}.tar.gz xsixel-{openbsd,freebsd}-amd64.tar.gz)
           for asset in "${assets[@]}"; do
             test -s "$asset"
           done

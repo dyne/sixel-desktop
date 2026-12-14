@@ -26,14 +26,9 @@ case $(uname -s) in
     *) echo "Expected OpenBSD or FreeBSD" >&2; exit 2 ;;
 esac
 test "$(uname -m)" = amd64
-for arch in x86_64 aarch64; do
-    mkdir "$work/$arch"
-    tar -xzf "$payloads/xsixel-linux-$arch.tar.gz" -C "$work/$arch"
-done
 cmake -S . -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_PREFIX_PATH="$work/deps;/usr/local;/usr/X11R6" -DSIXEL_BUILD_VERSION="$version" \
-    "-DSIXEL_XSIXEL_BINARIES=$work/x86_64/Xsixel;$work/aarch64/Xsixel" \
-    -DSIXEL_XSIXEL_NOTICES="$work/x86_64/licenses"
+    -DSIXEL_XSIXEL_ARCHIVE_DIR="$payloads"
 cmake --build "$work/build" --parallel 3
 ctest --test-dir "$work/build" --output-on-failure --no-tests=error
 cmake --install "$work/build" --strip --prefix "$work/stage"
@@ -48,5 +43,5 @@ tar -xzf "$archive" -C "$work/relocated"
 client="$work/relocated/bin/sixel-desktop"
 test "$("$client" --version)" = "sixel-desktop $version"
 "$client" --xsixel-architectures > "$work/architectures"
-printf '%s\n' x86_64 aarch64 | diff -u - "$work/architectures"
+printf '%s\n' x86_64 aarch64 armhf riscv64 openbsd-amd64 freebsd-amd64 | diff -u - "$work/architectures"
 cmp assets/fonts/DejaVuSansMono.ttf "$work/relocated/share/sixel-desktop/fonts/DejaVuSansMono.ttf"

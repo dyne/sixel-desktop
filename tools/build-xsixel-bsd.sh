@@ -13,7 +13,12 @@ esac
 deps=$work/deps
 package=$work/package
 mkdir -p "$deps/lib/pkgconfig" "$package/licenses"
-export PKG_CONFIG_PATH="$deps/lib/pkgconfig:$xprefix/lib/pkgconfig:$xprefix/share/pkgconfig"
+export PKG_CONFIG_PATH="$deps/lib/pkgconfig:$deps/libdata/pkgconfig:$xprefix/lib/pkgconfig:$xprefix/share/pkgconfig"
+if [ "$os" = openbsd ]; then
+    # Xenocara's static FreeType uses libpng, absent from its private link metadata.
+    sed '/^Requires.private:/s/$/ libpng/' "$xprefix/lib/pkgconfig/freetype2.pc" \
+        > "$deps/lib/pkgconfig/freetype2.pc"
+fi
 while read -r digest name url; do
     case "$name" in libsixel-*|xlibre-xserver-*) ;; *) continue ;; esac
     curl -fsSL --retry 3 -o "$work/source.tar.gz" "$url"

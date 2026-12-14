@@ -104,8 +104,8 @@ static int read_reply(st_xsixel *x)
 static int select_payload(st_xsixel *x)
 {
     if (!strcmp(x->reply, "platform"))
-        return fail(x, "Xsixel requires a supported Linux SSH host");
-    if (strspn(x->reply, "abcdefghijklmnopqrstuvwxyz0123456789_") != strlen(x->reply))
+        return fail(x, "Unsupported SSH host OS or CPU for Xsixel");
+    if (strspn(x->reply, "abcdefghijklmnopqrstuvwxyz0123456789_-") != strlen(x->reply))
         return fail(x, "Invalid architecture reply from the SSH host");
     for (size_t i = 0; i < sizeof(payloads) / sizeof(payloads[0]); ++i) {
         if (!strcmp(x->reply, payloads[i].arch))

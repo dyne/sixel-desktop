@@ -4,16 +4,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -eu
 manager=$1
+export PATH="$PATH:/usr/local/bin:/usr/X11R6/bin"
 
-if [ "$(uname -s)" != Linux ]; then
-    printf 'platform\n'
-    exit 1
-fi
-case $(uname -m) in
-    x86_64) arch=x86_64 ;;
-    aarch64) arch=aarch64 ;;
-    armv7l|armv8l) arch=armhf ;;
-    riscv64) arch=riscv64 ;;
+case "$(uname -s)/$(uname -m)" in
+    Linux/x86_64) arch=x86_64 ;;
+    Linux/aarch64) arch=aarch64 ;;
+    Linux/armv7l|Linux/armv8l) arch=armhf ;;
+    Linux/riscv64) arch=riscv64 ;;
+    OpenBSD/amd64) arch=openbsd-amd64 ;;
+    FreeBSD/amd64) arch=freebsd-amd64 ;;
     *) printf 'platform\n'; exit 1 ;;
 esac
 printf '%s\n' "$arch"
