@@ -8,6 +8,9 @@
 #include "ssh/session.h"
 #include <SDL3/SDL_main.h>
 #include <SDL3_ttf/SDL_ttf.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -398,13 +401,23 @@ int main(int argc, char **argv)
         return 0;
     }
     char installed_font[4096];
-    const char *base = SDL_GetBasePath();
 #ifdef __APPLE__
-    const char *font_relative = "fonts/DejaVuSansMono.ttf";
+    /* A PATH symlink can sit outside the bundle. Locate Resources beside the
+     * running Mach-O executable, including when Finder relocates the app. */
+    char executable[4096];
+    uint32_t capacity = sizeof(executable);
+    char *resolved = _NSGetExecutablePath(executable, &capacity) == 0 ? realpath(executable, NULL) : NULL;
+    if (!resolved) return session_error(NULL, "Could not locate the running ssh-desktop executable.");
+    char *name = strrchr(resolved, '/');
+    if (name) *name = 0;
+    int length = snprintf(installed_font, sizeof(installed_font), "%s/../Resources/fonts/DejaVuSansMono.ttf", resolved);
+    free(resolved);
+    if (length < 0 || (size_t)length >= sizeof(installed_font)) return 1;
 #else
-    const char *font_relative = "../share/ssh-desktop/fonts/DejaVuSansMono.ttf";
+    const char *base = SDL_GetBasePath();
+    if (!base || snprintf(installed_font, sizeof(installed_font), "%s../share/ssh-desktop/fonts/DejaVuSansMono.ttf",
+                          base) >= (int)sizeof(installed_font)) return 1;
 #endif
-    if (!base || snprintf(installed_font, sizeof(installed_font), "%s%s", base, font_relative) >= (int)sizeof(installed_font)) return 1;
 #ifdef SIXEL_BUNDLED_X11_LOCALE
     char locale[4096];
     int locale_length = snprintf(locale, sizeof(locale), "%s../share/ssh-desktop/x11-locale", base);
