@@ -1,6 +1,6 @@
 # Build sixel-desktop on Linux
 
-Build with a C11 compiler, CMake >= 3.20, SDL3 >= 3.2 and SDL3_ttf >= 3.2, zlib, libssh2 and Zstd development files, and the `zstd` command. The test suite also uses Python 3.
+Build with a C11 compiler, CMake >= 3.20, Python 3, SDL3 >= 3.2 and SDL3_ttf >= 3.2, zlib, libssh2 and Zstd development files, and the `zstd` command.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache

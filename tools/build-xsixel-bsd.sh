@@ -86,5 +86,5 @@ if grep -Eq 'INTERP|\(NEEDED\)' "$work/elf.txt"; then
     echo "Expected a static $os Xsixel" >&2
     exit 1
 fi
-python3 "$server/test/scripts/xsixel_protocol.py" "$binary"
+python3 "$repo/tests/check_xsixel_protocol.py" "$binary"
 tar -czf "xsixel-$os-amd64.tar.gz" -C "$package" .

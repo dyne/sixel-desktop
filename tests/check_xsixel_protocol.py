@@ -63,6 +63,9 @@ def connect(binary, switches=(), offer=b'', expected=None, *, rejected=False,
                 assert (b'\x1b[=1u' in output) == legacy, output[:512]
                 os.write(master, offer + STANDARD_REPLIES)
                 if rejected:
+                    # The BSD tty driver drains pending output when curses
+                    # restores terminal attributes. Keep acting as its reader.
+                    read_until(master, output, lambda _: server.poll() is not None)
                     _, errors = server.communicate(timeout=5)
                     assert server.returncode != 0 and b'did not announce SIXEL+' in errors, errors
                     return
@@ -82,6 +85,7 @@ def connect(binary, switches=(), offer=b'', expected=None, *, rejected=False,
             finally:
                 if server.poll() is None:
                     server.terminate()
+                    read_until(master, bytearray(), lambda _: server.poll() is not None)
                     try:
                         server.wait(timeout=5)
                     except subprocess.TimeoutExpired:
