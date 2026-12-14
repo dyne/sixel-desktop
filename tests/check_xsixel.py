@@ -564,11 +564,13 @@ def main(workload=None):
             assert b'Could not initialize terminal' not in record.read_bytes()
             (root / 'bad-term').unlink()
 
-            (root / 'machine').write_text('loongarch64\n')
-            state = commands.stat().st_size
-            missing = subprocess.run(command, env=env, capture_output=True, timeout=10)
-            assert missing.returncode and b'Unsupported SSH host OS or CPU' in missing.stderr
-            assert not re.search(rb'^command: scp ', commands.read_bytes()[state:], re.MULTILINE)
+            for system, machine in [('Linux', 'loongarch64'), ('Darwin', 'x86_64'), ('OpenBSD', 'arm64')]:
+                (root / 'system').write_text(system + '\n')
+                (root / 'machine').write_text(machine + '\n')
+                state = commands.stat().st_size
+                missing = subprocess.run(command, env=env, capture_output=True, timeout=10)
+                assert missing.returncode and b'Unsupported SSH host OS or CPU' in missing.stderr
+                assert not re.search(rb'^command: scp ', commands.read_bytes()[state:], re.MULTILINE)
 
             hosts = {'x86_64': ('Linux', 'x86_64'), 'aarch64': ('Linux', 'aarch64'),
                      'armhf': ('Linux', 'armv7l'), 'riscv64': ('Linux', 'riscv64'),

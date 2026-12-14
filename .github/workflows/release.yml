@@ -162,7 +162,7 @@ jobs:
         if: matrix.os == 'freebsd'
         with:
           release: '14.4'
-          prepare: pkg install -y meson ninja curl pkgconf xorgproto libX11 libXfont2 libxkbfile pixman xtrans xkbcomp xkeyboard-config font-misc-misc
+          prepare: pkg install -y cmake meson ninja curl pkgconf xorgproto libX11 libXfont2 xtrans xkbcomp xkeyboard-config font-misc-misc
           run: sh tools/build-xsixel-bsd.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

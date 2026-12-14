@@ -1,0 +1,2 @@
+d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c pixman-0.46.4 https://cairographics.org/releases/pixman-0.46.4.tar.gz
+32427e8c471ac095853212a37aef816c60b42052d4d9e48230bab3bdf2936ccc freetype-2.14.1 https://download.savannah.gnu.org/releases/freetype/freetype-2.14.1.tar.xz

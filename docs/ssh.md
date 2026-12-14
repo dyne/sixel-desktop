@@ -14,8 +14,6 @@ directory. These fields stay filled while this instance is open.
 
 Select **Start an Xsixel X11 session** for a desktop. Leave **Window manager**
 blank for Window Maker, or enter an installed executable such as `openbox`.
-If the checkbox is missing, this build has no embedded Xsixel. See
-[Get the app](../README.md#get-the-app) for a desktop-capable package or build.
 
 For an interactive shell, clear the checkbox and leave **Command** empty. Enter a command such as
 `uname -a` to run it on the remote host. The terminal keeps the output visible
@@ -84,15 +82,10 @@ delivery, see [Linux desktop over SSH](linux-workflow.md).
 
 ## Embedded Xsixel
 
-The Windows and macOS releases include Xsixel for x86-64 and AArch64 Linux
-SSH hosts. On Linux, [build with Xsixel](linux-desktop.md#build-with-xsixel). The connection form selects **Start an Xsixel X11 session** by
-default in the Windows and macOS packages. Leave **Window manager** blank to use Window Maker, or
-enter the executable name of an installed foreground window manager, such as
-`openbox`. Clear the Xsixel checkbox to open a shell or use **Command (optional)**.
-
-The GitHub release also contains standalone `xsixel-linux-x86_64.tar.gz` and
-`xsixel-linux-aarch64.tar.gz` archives for manual installation. Each archive
-contains the same static Xsixel binary embedded in Windows Setup.
+Every released client embeds static Xsixel executables for Linux x86-64,
+AArch64, ARM hard-float and RISC-V 64, OpenBSD 8.0 amd64 and FreeBSD 14.4
+amd64. The release page also provides each server as a standalone archive.
+Run `sixel-desktop --xsixel-architectures` to list the embedded targets.
 
 Select **Start an Xsixel X11 session** in the connection form or run:
 
@@ -101,14 +94,14 @@ sixel-desktop user@host --identity "$HOME/.ssh/id_ed25519" \
   --known-hosts "$HOME/.ssh/known_hosts" --xsixel --xsixel-log xsixel.log
 ```
 
-The client verifies the host, authenticates, decompresses Xsixel locally and
-uploads it via SCP. It creates `~/.local/lib/sixel-desktop/` as needed, stages the
+The client verifies the host, authenticates, reads the remote OS and CPU, and decompresses
+only the matching Xsixel locally before uploading it via SCP. An unsupported
+OS or CPU ends setup before the upload. It creates `~/.local/lib/sixel-desktop/` as needed, stages the
 upload there and atomically installs it as `~/.local/lib/sixel-desktop/Xsixel`
 with mode `0700`.
 The SSH host needs a home directory that allows executable files, legacy
 SCP support, at least two SSH session channels, `xauth`, the chosen window manager,
-`xkbcomp`, XKB data and X11 fonts including `fixed`. A dynamically linked Xsixel also
-needs its shared libraries on the host. Desktop sessions run with your SSH account’s permissions. Xsixel listens on a local X11 socket with TCP disabled.
+`xkbcomp`, XKB data and X11 fonts including `fixed`. Desktop sessions run with your SSH account’s permissions. Xsixel listens on a local X11 socket with TCP disabled.
 
 Xsixel chooses a free local display, uses a private Xauthority cookie and
 renders directly into the SSH PTY. Once the display is ready, the launcher
@@ -209,23 +202,12 @@ desktop generates no SIXEL output. Linux CI runs this check on x86_64 and saves
 
 ### Building Xsixel
 
-Configure the client with one or more Linux Xsixel executables. Install the
-`zstd` command and a Zstd development package with the static CMake target.
-You can also build the payload from source using the Xsixel target below.
-On Windows, enable the optional vcpkg manifest feature with
-`-DVCPKG_MANIFEST_FEATURES=xsixel` to install both Zstd and its build-time tool.
-
-```sh
-cmake -S . -B build \
-  '-DSIXEL_XSIXEL_BINARIES=/path/to/x86_64/Xsixel;/path/to/aarch64/Xsixel'
-cmake --build build --config Release
-```
-
-The build reads the ELF headers and embeds one Zstd-compressed executable per
-architecture with [incbin](https://github.com/graphitemaster/incbin). Supported
-payload architectures are x86_64, AArch64, ARM hard-float and RISC-V 64-bit.
-The authenticated SSH host reports its architecture before the client selects
-a payload. `SIXEL_XSIXEL_BINARY` is also available for a single executable.
+The desktop build uses the `zstd` command to compress each server. CMake
+checks its ELF OS ABI, machine and ARM hard-float flag before embedding it.
+To use the six CI archives directly, pass
+`-DSIXEL_XSIXEL_ARCHIVE_DIR=/path/to/archives`. You can override individual
+targets with `SIXEL_XSIXEL_BINARY` or a semicolon-separated list in
+`SIXEL_XSIXEL_BINARIES`. The build fills the remaining slots from the archives.
 
 On a Linux build host, install CMake, Ninja, Meson, Make, pkg-config, Python 3,
 curl, tar and binutils. Use the same dyne/musl SDK as the static client build.

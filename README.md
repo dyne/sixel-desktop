@@ -1,6 +1,6 @@
 # sixel-desktop
 
-Open a Linux desktop over SSH. If you have an SSH login and an X11 window
+Open a Linux, OpenBSD or FreeBSD desktop over SSH. If you have an SSH login and an X11 window
 manager on the remote machine, you can run graphical applications from your
 own computer. The screen, keyboard and mouse all use the same SSH connection.
 SSH is the only service you need to expose. There’s no separate remote
@@ -27,11 +27,16 @@ Choose a package for the computer you’re connecting **from** on the
 | macOS 15 or later | Download the Apple Silicon (`arm64`) or Intel (`x86_64`) zip, unzip it and move the app to Applications. The app is ad-hoc signed and has no Apple notarization. |
 | OpenBSD 8.0 amd64 | Install `sdl3 harfbuzz libssh2 zstd` with `pkg_add`, extract the OpenBSD archive and run `./bin/sixel-desktop`. |
 | FreeBSD 14.4 amd64 | Install `sdl3 sdl3_ttf libssh2 zstd` with `pkg install`, extract the FreeBSD archive and run `./bin/sixel-desktop`. |
-| Linux | For a remote desktop, [build the client](docs/linux-desktop.md#build-with-xsixel) with [Xsixel]. The [prebuilt x86-64 archive](docs/linux-delivery.md) supports SSH terminal sessions and local replay. |
+| Linux x86-64 | Extract the [Linux archive](docs/linux-delivery.md) and run `./sixel-desktop/bin/sixel-desktop`. |
 
-The Windows, macOS, OpenBSD and FreeBSD packages include [Xsixel] for both x86-64 and AArch64
-Linux hosts. Choose the app for your own computer. It selects the matching
-server binary when you connect.
+Every release client carries the same six compressed [Xsixel] servers. After SSH
+authentication it detects the remote OS and CPU and uploads the matching binary.
+
+| Remote OS | Supported CPUs |
+| --- | --- |
+| Linux | x86-64, AArch64, ARM hard-float (ARMv7), RISC-V 64 |
+| OpenBSD 8.0 | amd64 |
+| FreeBSD 14.4 | amd64 |
 
 ## Connect to your first desktop
 

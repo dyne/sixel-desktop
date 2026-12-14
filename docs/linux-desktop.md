@@ -1,6 +1,6 @@
 # Build sixel-desktop on Linux
 
-Build with a C11 compiler, CMake >= 3.20, SDL3 >= 3.2 and SDL3_ttf >= 3.2, zlib and libssh2 development files. The test suite also uses Python 3.
+Build with a C11 compiler, CMake >= 3.20, SDL3 >= 3.2 and SDL3_ttf >= 3.2, zlib, libssh2 and Zstd development files, and the `zstd` command. The test suite also uses Python 3.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache
@@ -17,21 +17,18 @@ chunks and the last frame remains interactive after EOF.
 
 ## Build with Xsixel
 
-For a managed desktop, download the standalone Xsixel archive for the
-**remote Linux machine’s architecture** from the [release you’re building](https://github.com/dyne/sixel-desktop/releases).
-Extract the archive locally. Install the `zstd` command and the Zstd
-development package, then point CMake at the extracted executable.
+The standard desktop build includes all six Xsixel servers. To use the CI
+archives offline, point CMake at their directory. To check the embedded targets,
+run the client with `--xsixel-architectures`.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-  -DSIXEL_XSIXEL_BINARY=/absolute/path/to/Xsixel
+cmake -S . -B build -DSIXEL_XSIXEL_ARCHIVE_DIR=/absolute/path/to/archives
 cmake --build build
-./build/sixel-desktop
+./build/sixel-desktop --xsixel-architectures
 ```
 
-Select **Start an Xsixel X11 session** in the connection form.
-The app uploads Xsixel when you connect. To include several host architectures
-in one build, use [the multi-architecture build instructions](ssh.md#building-xsixel).
+Select **Start an Xsixel X11 session** in the connection form to launch the
+matching server on the remote host. [SSH setup](ssh.md#embedded-xsixel)
 
 ## Fonts and installation
 

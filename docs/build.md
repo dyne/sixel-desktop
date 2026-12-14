@@ -1,30 +1,26 @@
 # Build sixel-desktop from source
 
-On Linux, follow [Build sixel-desktop on Linux](linux-desktop.md). A basic
-desktop build opens SSH shells and replays local recordings. To launch a
-remote window manager, embed a Linux Xsixel executable for the remote
-machine’s CPU. You can use the standalone Xsixel archives from the matching
-[release](https://github.com/dyne/sixel-desktop/releases).
+Desktop builds embed all six static Xsixel servers. CMake downloads the release
+archives and checks each SHA-256 before embedding. For a build from local
+archives, set `SIXEL_XSIXEL_ARCHIVE_DIR` to the directory containing all six
+`xsixel-*.tar.gz` files. CI uses the archives built from the same commit.
+
+On Linux, follow [Build sixel-desktop on Linux](linux-desktop.md).
 
 ## macOS
 
-Install the build dependencies with Homebrew. For a build that connects to
-AArch64 Linux hosts, extract the AArch64 Xsixel archive on your Mac and
-replace the example path with the path to its executable.
+Install the build dependencies with Homebrew.
 
 ```sh
 brew install cmake ninja sdl3 sdl3_ttf libssh2 zstd
 cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="$(brew --prefix)" \
-  -DSIXEL_XSIXEL_BINARY=/absolute/path/to/Xsixel
+  -DCMAKE_PREFIX_PATH="$(brew --prefix)"
 cmake --build build-macos
 ctest --test-dir build-macos --output-on-failure
 open build-macos/sixel-desktop.app
 ```
 
-To support more than one Linux architecture, pass
-`'-DSIXEL_XSIXEL_BINARIES=/path/to/x86_64/Xsixel;/path/to/aarch64/Xsixel'`
-instead. The executable inside the app also accepts command-line options.
+The executable inside the app also accepts command-line options.
 
 ```sh
 /Applications/sixel-desktop.app/Contents/MacOS/sixel-desktop --replay capture.bin
@@ -36,9 +32,9 @@ The release workflow builds amd64 clients on OpenBSD 8.0 and FreeBSD 14.4.
 Both use the system SDL3, libssh2 and Zstd libraries. FreeBSD supplies
 SDL3_ttf as a package. On OpenBSD the build links SDL3_ttf into the client.
 To reproduce the release, install the build packages from the BSD workflow
-job, place both matching `xsixel-linux-*.tar.gz` archives in
+job, place all six `xsixel-*.tar.gz` archives in
 `xsixel-payloads/`, and run `sh tools/build-bsd.sh VERSION` from the checkout.
-Replace `VERSION` with the numeric release version, for example `0.16.0`.
+Replace `VERSION` with the numeric release version, for example `0.17.0`.
 
 ## Windows x64
 

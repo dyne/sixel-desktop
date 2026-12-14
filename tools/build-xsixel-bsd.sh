@@ -18,19 +18,42 @@ if [ "$os" = openbsd ]; then
     # Xenocara's static FreeType uses libpng, absent from its private link metadata.
     sed '/^Requires.private:/s/$/ libpng/' "$xprefix/lib/pkgconfig/freetype2.pc" \
         > "$deps/lib/pkgconfig/freetype2.pc"
+else
+    cp tools/xsixel-freebsd-sources.txt "$work/sources"
+    awk '$2 ~ /^libxkbfile-/' tools/xsixel-sources.txt >> "$work/sources"
 fi
+awk '$2 ~ /^(libsixel-|xlibre-xserver-)/' tools/xsixel-sources.txt >> "$work/sources"
 while read -r digest name url; do
-    case "$name" in libsixel-*|xlibre-xserver-*) ;; *) continue ;; esac
-    curl -fsSL --retry 3 -o "$work/source.tar.gz" "$url"
-    test "$(sha256 -q "$work/source.tar.gz")" = "$digest"
+    archive=$work/${url##*/}
+    curl -fsSL --retry 3 -o "$archive" "$url"
+    test "$(sha256 -q "$archive")" = "$digest"
     mkdir "$work/$name"
-    tar -xzf "$work/source.tar.gz" -C "$work/$name"
+    case "$url" in
+        *.tar.xz) tar -xJf "$archive" -C "$work/$name" ;;
+        *) tar -xzf "$archive" -C "$work/$name" ;;
+    esac
     set -- "$work/$name"/*
     source_dir=$1
     for license in "$source_dir"/COPYING* "$source_dir"/LICENSE*; do
         if [ -f "$license" ]; then cp "$license" "$package/licenses/$name-${license##*/}"; fi
     done
     case "$name" in
+        pixman-*)
+            meson setup "$work/pixman-build" "$source_dir" --prefix "$deps" --libdir lib \
+                --default-library static -Dtests=disabled -Ddemos=disabled
+            meson install -C "$work/pixman-build"
+            ;;
+        freetype-*)
+            cmake -S "$source_dir" -B "$work/ft-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_INSTALL_PREFIX="$deps" -DBUILD_SHARED_LIBS=OFF -DFT_DISABLE_BROTLI=ON \
+                -DFT_DISABLE_PNG=ON -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_HARFBUZZ=ON
+            cmake --build "$work/ft-build" --target install --parallel 3
+            cp "$source_dir/docs/FTL.TXT" "$package/licenses/freetype.txt"
+            ;;
+        libxkbfile-*)
+            (cd "$source_dir" && ./configure --prefix="$deps" --disable-shared --enable-static &&
+                make -j3 && make install)
+            ;;
         libsixel-*)
             meson setup "$work/sixel-build" "$source_dir" --prefix "$deps" --libdir lib \
                 --default-library static -Dimg2sixel=disabled -Dsixel2png=disabled \
@@ -39,7 +62,7 @@ while read -r digest name url; do
             ;;
         xlibre-xserver-*) server=$source_dir ;;
     esac
-done < tools/xsixel-sources.txt
+done < "$work/sources"
 
 # XLibre unconditionally selects epoll-shim on BSD. Its interposer uses
 # dynamic symbol lookup. Use the server's poll backend for this static DDX.

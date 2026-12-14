@@ -17,8 +17,8 @@ Keep `bin/` and `share/` together so the client can find its font and X11 locale
 The ELF is fully static and opens its window on X11 or XWayland. Your local Linux session must provide one of these displays. For SSH enrollment and the
 remote examples, see the [project documentation](https://github.com/dyne/sixel-desktop#readme).
 
-The release archive opens SSH shells and replays local recordings. To start
-a managed desktop from Linux, [build with an embedded Xsixel](https://github.com/dyne/sixel-desktop/blob/main/docs/linux-desktop.md#build-with-xsixel).
+Use `--xsixel` with the SSH command above to start a managed desktop. The
+Linux client embeds all six host binaries. [SSH setup](ssh.md#embedded-xsixel)
 
 ## Build and version the release
 
