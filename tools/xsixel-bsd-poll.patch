@@ -1,0 +1,7 @@
+--- a/meson.build
++++ b/meson.build
+@@ -545,3 +545,3 @@
+-if host_machine.system() in ['freebsd', 'openbsd', 'dragonfly']
++if host_machine.system() in ['freebsd', 'openbsd', 'dragonfly'] and get_option('dri3') != 'false'
+    epoll_dep = dependency('epoll-shim')
+    epoll_inc = join_paths(epoll_dep.get_variable('prefix'), get_option('includedir'), 'libepoll-shim')
