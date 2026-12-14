@@ -25,9 +25,11 @@ Choose a package for the computer you’re connecting **from** on the
 | --- | --- |
 | Windows x64 | Run the Setup installer, then open the app from the Start menu. Setup installs for your account. |
 | macOS 15 or later | Download the Apple Silicon (`arm64`) or Intel (`x86_64`) zip, unzip it and move the app to Applications. The app is ad-hoc signed and has no Apple notarization. |
+| OpenBSD 8.0 amd64 | Install `sdl3 harfbuzz libssh2 zstd` with `pkg_add`, extract the OpenBSD archive and run `./bin/sixel-desktop`. |
+| FreeBSD 14.4 amd64 | Install `sdl3 sdl3_ttf libssh2 zstd` with `pkg install`, extract the FreeBSD archive and run `./bin/sixel-desktop`. |
 | Linux | For a remote desktop, [build the client](docs/linux-desktop.md#build-with-xsixel) with [Xsixel]. The [prebuilt x86-64 archive](docs/linux-delivery.md) supports SSH terminal sessions and local replay. |
 
-The Windows and macOS packages include [Xsixel] for both x86-64 and AArch64
+The Windows, macOS, OpenBSD and FreeBSD packages include [Xsixel] for both x86-64 and AArch64
 Linux hosts. Choose the app for your own computer. It selects the matching
 server binary when you connect.
 
@@ -71,7 +73,7 @@ remote command, or replay a recorded terminal session locally. [SSH guide](docs/
 
 ## For developers
 
-[Build from source](docs/build.md) on Linux, macOS or Windows.
+[Build from source](docs/build.md) on Linux, macOS, OpenBSD, FreeBSD or Windows.
 The [decoder reference](docs/decoder-provenance.md) describes the standalone
 C library. The [VT host reference](docs/vt-host.md) covers text, graphics and
 input. For the test fixtures and live desktop checks, see [reference

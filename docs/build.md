@@ -30,6 +30,16 @@ instead. The executable inside the app also accepts command-line options.
 /Applications/sixel-desktop.app/Contents/MacOS/sixel-desktop --replay capture.bin
 ```
 
+## OpenBSD and FreeBSD
+
+The release workflow builds amd64 clients on OpenBSD 8.0 and FreeBSD 14.4.
+Both use the system SDL3, libssh2 and Zstd libraries. FreeBSD supplies
+SDL3_ttf as a package. On OpenBSD the build links SDL3_ttf into the client.
+To reproduce the release, install the build packages from the BSD workflow
+job, place both matching `xsixel-linux-*.tar.gz` archives in
+`xsixel-payloads/`, and run `sh tools/build-bsd.sh VERSION` from the checkout.
+Replace `VERSION` with the numeric release version, for example `0.16.0`.
+
 ## Windows x64
 
 The release uses MSVC and static vcpkg libraries. Use the configure command

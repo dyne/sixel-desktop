@@ -243,9 +243,9 @@ and dyne/musl compiler for each architecture you want to embed. The server
 is statically linked. Hosts still need an XKB compiler, keyboard data, and
 terminal and font data for the installed applications.
 
-The build takes its XLibre headers and server core from the checksum-pinned
-stable release in [xsixel-sources.txt](https://github.com/dyne/sixel-desktop/blob/main/tools/xsixel-sources.txt). When updating
-the pin, test the vendored backend against the new release's internal APIs.
+The build compiles XLibre's own `hw/xsixel` Meson target together with its
+server core. The upstream commit and archive SHA-256 are pinned in
+[xsixel-sources.txt](../tools/xsixel-sources.txt).
 Set `SIXEL_STATIC_SOURCES` to share a download cache across builds.
 
 ## Controlled tests

@@ -102,7 +102,7 @@ jobs:
       - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ${{ runner.temp }}/xsixel-ccache
-          key: xsixel-ccache-v1-${{ matrix.sha256 }}-${{ hashFiles('src/xsixel/**', 'tools/build-xsixel.sh', 'tools/*sources.txt') }}
+          key: xsixel-ccache-v1-${{ matrix.sha256 }}-${{ hashFiles('tools/build-xsixel.sh', 'tools/*sources.txt') }}
           restore-keys: xsixel-ccache-v1-${{ matrix.sha256 }}-
       - uses: dyne/musl-action@3c63a2da9febc7764e3a94cf1b9e2d16f712044d
         id: musl
@@ -246,6 +246,43 @@ jobs:
         with:
           name: release-linux-${{ matrix.arch }}
           path: ${{ runner.temp }}/release/sixel-desktop-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  bsd:
+    name: Native ${{ matrix.os }} (amd64)
+    needs: [version, xsixel]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [openbsd, freebsd]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: release-xsixel-*
+          merge-multiple: true
+          path: xsixel-payloads
+      - uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        if: matrix.os == 'openbsd'
+        with:
+          release: '8.0'
+          prepare: pkg_add cmake ninja python%3.14 curl sdl3 harfbuzz libssh2 zstd
+          run: sh tools/build-bsd.sh '${{ needs.version.outputs.version }}'
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
+        if: matrix.os == 'freebsd'
+        with:
+          release: '14.4'
+          prepare: pkg install -y cmake ninja python3 pkgconf sdl3 sdl3_ttf libssh2 zstd
+          run: sh tools/build-bsd.sh '${{ needs.version.outputs.version }}'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-${{ matrix.os }}-amd64
+          path: sixel-desktop-${{ matrix.os }}-amd64.tar.gz
           if-no-files-found: error
           compression-level: 0
 
@@ -484,7 +521,7 @@ jobs:
           compression-level: 0
 
   publish:
-    needs: [version, xsixel, linux, macos, windows]
+    needs: [version, xsixel, linux, bsd, macos, windows]
     if: github.ref == 'refs/heads/main' && needs.version.outputs.tag != ''
     runs-on: ubuntu-24.04
     permissions:
@@ -508,7 +545,7 @@ jobs:
             exit 0
           fi
           windows=sixel-desktop-windows-x86_64-setup.exe
-          assets=(sixel-desktop-linux-x86_64.tar.gz "$windows" sixel-desktop-macos-{arm64,x86_64}.zip xsixel-linux-x86_64.tar.gz xsixel-linux-aarch64.tar.gz)
+          assets=(sixel-desktop-linux-x86_64.tar.gz sixel-desktop-{openbsd,freebsd}-amd64.tar.gz "$windows" sixel-desktop-macos-{arm64,x86_64}.zip xsixel-linux-x86_64.tar.gz xsixel-linux-aarch64.tar.gz)
           for asset in "${assets[@]}"; do
             test -s "$asset"
           done

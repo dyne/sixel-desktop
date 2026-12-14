@@ -1,7 +1,14 @@
 # Copyright (C) 2026-2027 Dyne.org foundation
 # Designed, written and maintained by Denis Roio <jaromil@dyne.org>
 # SPDX-License-Identifier: GPL-3.0-or-later
-find_package(zstd CONFIG REQUIRED)
+if(CMAKE_SYSTEM_NAME MATCHES "^(OpenBSD|FreeBSD)$")
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(ZSTD REQUIRED IMPORTED_TARGET libzstd)
+  set(xsixel_zstd PkgConfig::ZSTD)
+else()
+  find_package(zstd CONFIG REQUIRED)
+  set(xsixel_zstd zstd::libzstd_static)
+endif()
 find_program(ZSTD_EXECUTABLE NAMES zstd
   HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/zstd"
   REQUIRED)
@@ -73,7 +80,7 @@ endforeach()
 target_sources(sixel-ssh PRIVATE "${xsixel_source}")
 target_compile_definitions(sixel-ssh PRIVATE SIXEL_HAS_XSIXEL)
 target_include_directories(sixel-ssh PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_link_libraries(sixel-ssh PRIVATE zstd::libzstd_static)
+target_link_libraries(sixel-ssh PRIVATE ${xsixel_zstd})
 if(SIXEL_DESKTOP)
   set(SIXEL_XSIXEL_NOTICES "" CACHE PATH "License notices for the bundled Xsixel binaries")
   if(SIXEL_XSIXEL_NOTICES)

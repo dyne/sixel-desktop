@@ -4,9 +4,11 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 #pragma once
+#include <stddef.h>
 
-/* Version 1 features, shared by the Xsixel backend and VT client. */
+/* SIXEL+ v1 wire limits and negotiated feature bits. */
 enum {
+    XSIXEL_RGB_LIMIT = 4096,
     SIXEL_PLUS_RGB = 1u << 0,
     SIXEL_PLUS_SCROLL = 1u << 1,
     SIXEL_PLUS_ACKS = 1u << 2,
@@ -15,4 +17,7 @@ enum {
     SIXEL_PLUS_ALL = (1u << 5) - 1
 };
 
-#define SIXEL_PLUS_QUERY "\033[=1s"
+static inline size_t xsixel_rgb24_compressed_limit(size_t raw_bytes)
+{
+    return raw_bytes + raw_bytes / 4 + 128;
+}

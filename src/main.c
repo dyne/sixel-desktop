@@ -369,7 +369,7 @@ static int connect_gui(const char *font)
     st_connect_form form;
     st_connect_defaults(&form);
     form.xsixel_available = st_ssh_xsixel_available() != 0;
-#if defined(_WIN32) || defined(__APPLE__)
+#if defined(_WIN32) || defined(__APPLE__) || defined(__OpenBSD__) || defined(__FreeBSD__)
     form.xsixel = form.xsixel_available;
 #endif
     char message[256] = "";

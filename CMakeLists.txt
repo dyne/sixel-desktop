@@ -19,10 +19,6 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
   add_custom_command(OUTPUT "${xsixel_output}"
     COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tools/build-xsixel.sh" "${xsixel_compiler}" "${xsixel_output}"
     DEPENDS tools/build-xsixel.sh tools/static-sources.txt tools/xsixel-sources.txt
-      src/xsixel/InitInput.c src/xsixel/InitOutput.c src/xsixel/present.c
-      src/xsixel/sixel.c src/xsixel/xsixel.h src/xsixel/rgb24.c src/xsixel/rgb24.h
-      src/xsixel/sixel-plus.h src/xsixel/pacing.c src/xsixel/pacing.h src/xsixel/scroll-copy.h
-      src/xsixel/meson.build src/xsixel/man/Xsixel.man
     USES_TERMINAL VERBATIM)
   add_custom_target(xsixel DEPENDS "${xsixel_output}")
 endif()
@@ -66,8 +62,8 @@ if(SIXEL_SSH_TESTS AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
   message(FATAL_ERROR "SIXEL_SSH_TESTS requires Linux")
 endif()
 if(SIXEL_DESKTOP OR SIXEL_SSH_TESTS)
-  if(NOT WIN32 AND NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$")
-    message(FATAL_ERROR "The SSH desktop client targets Linux, macOS and Windows")
+  if(NOT WIN32 AND NOT CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin|FreeBSD|OpenBSD)$")
+    message(FATAL_ERROR "Unsupported SSH desktop client platform: ${CMAKE_SYSTEM_NAME}")
   endif()
   add_library(sixel-ssh STATIC src/ssh/session.c)
   target_include_directories(sixel-ssh PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -263,11 +259,6 @@ if(BUILD_TESTING)
   add_executable(sixel-vt-unit tests/vt_unit.c)
   target_link_libraries(sixel-vt-unit PRIVATE sixel-vt)
   add_test(NAME vt-unit COMMAND sixel-vt-unit)
-  add_executable(sixel-xsixel-pacing-test tests/xsixel_pacing.c src/xsixel/pacing.c)
-  target_include_directories(sixel-xsixel-pacing-test PRIVATE src)
-  target_compile_features(sixel-xsixel-pacing-test PRIVATE c_std_11)
-  target_compile_options(sixel-xsixel-pacing-test PRIVATE ${sixel_warnings})
-  add_test(NAME xsixel-pacing COMMAND sixel-xsixel-pacing-test)
   add_test(NAME vt-transcripts COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_vt.py"
     "$<TARGET_FILE:sixel-vt-replay>" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures"
     "${CMAKE_CURRENT_BINARY_DIR}/vt-report.json")

@@ -147,11 +147,12 @@ Libs: -L$sdk_prefix/lib -lncursesw
 Cflags: -I$sdk_prefix/include/ncursesw
 EOF
 
-cp -R -- "$source_root/src/xsixel" "$xserver/hw/xsixel"
-printf '\nsubdir('\''xsixel'\'')\n' >> "$xserver/hw/meson.build"
+cc -std=c11 -I"$xserver/hw/xsixel" "$xserver/test/xsixel-pacing.c" \
+    "$xserver/hw/xsixel/pacing.c" -o "$work/test-pacing"
+"$work/test-pacing"
 meson setup "$work/server-build" "$xserver" --cross-file "$work/musl.ini" \
     --prefix /usr --buildtype release --wrap-mode=nofallback \
-    -Dxorg=false -Dxvfb=false -Dxnest=false -Dxephyr=false -Dxfbdev=false \
+    -Dxsixel=true -Dxorg=false -Dxvfb=false -Dxnest=false -Dxephyr=false -Dxfbdev=false \
     -Dglamor=false -Dglx=false \
     -Ddri1=false -Ddri2=false -Ddri3=false -Ddrm=false -Dudev=false \
     -Dudev_kms=false -Dsystemd_notify=false -Dsystemd_logind=false \

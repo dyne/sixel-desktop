@@ -37,7 +37,7 @@ checks a real mouse selection of `gallery/one.jpg`.
 The photo is verification input and is not part of the client archive.
 
 For Xsixel, use its pinned source's
-[`hw/xsixel/README.md`](https://github.com/jaromil/xlibre/blob/97e11279909dd6459ab222bf0bf49c3c2437b75d/hw/xsixel/README.md)
+[`hw/xsixel/README.md`](https://github.com/X11Libre/xserver/blob/02176e3c94d6ef6b1e4a77b1ac6c2a7ecaddd1c4/hw/xsixel/README.md)
 build and authenticated Window Maker recipe. From the remote shell, an
 equivalent two-shell trial is:
 

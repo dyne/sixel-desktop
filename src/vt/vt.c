@@ -8,8 +8,7 @@
  * button.c and graphics.c (see docs/vt-host.md). No xterm source copied here.
  */
 #include "vt.h"
-#include "xsixel/rgb24.h"
-#include "xsixel/sixel-plus.h"
+#include "sixel-plus.h"
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>

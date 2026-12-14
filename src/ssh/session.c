@@ -12,7 +12,7 @@
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE
 #include <fcntl.h>
-#else
+#elif !defined(__OpenBSD__) && !defined(__FreeBSD__)
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include <errno.h>
